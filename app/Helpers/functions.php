@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Config\SecretsConfig;
 use App\Config\AppConfig;
+use App\Services\Crawler\Config\OpenChatCrawlerConfig;
+use App\Services\Crawler\RobotsTxt;
 use App\Services\OpenChat\Utility\OpenChatServicesUtility;
 use Shadow\Kernel\Dispatcher\ReceptionInitializer;
 use Shadow\Kernel\Utility\KernelUtility;
@@ -423,6 +425,11 @@ function isDailyCronWithinHours(float $withinHours, ?string $urlRoot = null, ?Da
     return getDailyCronElapsedHours($urlRoot, $currentTime) < $withinHours;
 }
 
+/**
+ * LINE オープンチャットの robots.txt を構文どおりに解釈し、クロール先が拒否されていたら例外で止める
+ *
+ * 取得失敗はリトライ後に例外。判定は RobotsTxt（RFC 9309・項目名やボット名の大文字小文字は区別しない）。
+ */
 function checkLineSiteRobots(int $retryLimit = 3, int $retryInterval = 1): void
 {
     if (AppConfig::$isMockEnvironment) {
@@ -430,30 +437,26 @@ function checkLineSiteRobots(int $retryLimit = 3, int $retryInterval = 1): void
     }
 
     $retryCount = 0;
-
-    while ($retryCount < $retryLimit) {
+    while (true) {
         try {
             $robots = file_get_contents('https://openchat.line.me/robots.txt');
-            if (!str_contains($robots, 'User-agent: *')) {
-                throw new \RuntimeException('Robots.txt: 拒否 ' . $robots);
+            if ($robots === false) {
+                throw new \RuntimeException('取得できません');
             }
-
-            return;
+            break;
         } catch (\Throwable $e) {
-            $retryCount++;
-            if ($retryCount >= $retryLimit) {
-                throw new \RuntimeException(get_class($e) . ': ' . $e->getMessage());
+            if (++$retryCount >= $retryLimit) {
+                throw new \RuntimeException('Robots.txt: 取得失敗 ' . get_class($e) . ': ' . $e->getMessage());
             }
-
             sleep($retryInterval);
-            continue;
         }
-
-        $retryCount++;
-        sleep($retryInterval);
     }
 
-    throw new \RuntimeException('Line site robots.txt not found or invalid');
+    foreach (OpenChatCrawlerConfig::LINE_CRAWL_PATHS as $path) {
+        if (!RobotsTxt::isAllowed($robots, OpenChatCrawlerConfig::BOT_NAME, $path)) {
+            throw new \RuntimeException("Robots.txt: {$path} へのクロールが拒否されています\n{$robots}");
+        }
+    }
 }
 
 function getImgSetErrorTag(): string
