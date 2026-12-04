@@ -423,6 +423,59 @@ function isDailyCronWithinHours(float $withinHours, ?string $urlRoot = null, ?Da
     return getDailyCronElapsedHours($urlRoot, $currentTime) < $withinHours;
 }
 
+/**
+ * LINE オープンチャットの robots.txt が全クローラ（User-agent: *）のクロールを許可しているか
+ *
+ * - 項目名（User-agent / Allow / Disallow）は大文字小文字を区別しない（RFC 9309）。
+ *   2026-12 に LINE 側が `User-agent` → `User-Agent` に表記を変え、区別していた旧判定が
+ *   「拒否」と誤判定して毎時クローリングが止まった。
+ * - `*` のグループが無い、または `*` に `Disallow: /`（`Allow: /` なし）があれば拒否とみなす。
+ */
+function isLineSiteRobotsAllowed(string $robots): bool
+{
+    $hasWildcardGroup = false;
+    $disallowAll = false;
+    $allowAll = false;
+
+    $inWildcard = false;
+    $prevWasUserAgent = false;
+    foreach (preg_split('/\R/', $robots) as $line) {
+        $line = trim(preg_replace('/#.*/', '', $line));
+        if (!preg_match('/^([A-Za-z-]+)\s*:\s*(.*)$/', $line, $m)) {
+            continue;
+        }
+
+        $field = strtolower($m[1]);
+        $value = trim($m[2]);
+
+        if ($field === 'user-agent') {
+            // 連続する User-agent 行は1つのグループ。ルール行の後に来たら新しいグループ
+            if (!$prevWasUserAgent) {
+                $inWildcard = false;
+            }
+            if ($value === '*') {
+                $inWildcard = true;
+                $hasWildcardGroup = true;
+            }
+            $prevWasUserAgent = true;
+            continue;
+        }
+
+        $prevWasUserAgent = false;
+        if (!$inWildcard) {
+            continue;
+        }
+
+        if ($field === 'disallow' && $value === '/') {
+            $disallowAll = true;
+        } elseif ($field === 'allow' && $value === '/') {
+            $allowAll = true;
+        }
+    }
+
+    return $hasWildcardGroup && (!$disallowAll || $allowAll);
+}
+
 function checkLineSiteRobots(int $retryLimit = 3, int $retryInterval = 1): void
 {
     if (AppConfig::$isMockEnvironment) {
@@ -434,7 +487,7 @@ function checkLineSiteRobots(int $retryLimit = 3, int $retryInterval = 1): void
     while ($retryCount < $retryLimit) {
         try {
             $robots = file_get_contents('https://openchat.line.me/robots.txt');
-            if (!str_contains($robots, 'User-agent: *')) {
+            if ($robots === false || !isLineSiteRobotsAllowed($robots)) {
                 throw new \RuntimeException('Robots.txt: 拒否 ' . $robots);
             }
 
