@@ -165,6 +165,12 @@ User Agent:
 Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.0.0 Mobile Safari/537.36 (compatible; OpenChatStatsbot; +https://github.com/Open-Chat-Graph/Open-Chat-Graph)
 ```
 
+### ルーム削除は即時ではなく保留→まとめて確定（404大量発生の安全弁）
+
+- LINE API が false（404等）を返したルームは即削除せず `open_chat_delete_pending` に積む（`OpenChatMargeUpdateProcess`。ハッシュタグ nolog の削除だけは即時）
+- 日次クローリング完了後に `OpenChatPendingDeletionFlusher::flush()` が1件ずつ再確認して削除確定。保留件数が `AppConfig::OPEN_CHAT_DELETE_PENDING_LIMIT`（1000）超なら系統障害とみなし何も消さず Discord 通知
+- 調査後に正当な削除と確認できたら手動実行: `php batch/exec/flush_pending_deletion.php [''|/tw|/th] --force`
+
 ## フロントエンド（React）
 
 React ソースは**このリポ内 `frontend/`**（別リポではない）。各サブ dir が Vite+TS: `ranking`(ランキング) / `oc-app`(個別ルーム) / `all-room-stats`(全室統計)。

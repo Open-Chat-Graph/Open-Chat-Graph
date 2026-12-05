@@ -12,6 +12,7 @@ use App\Models\Repositories\OpenChatRepositoryInterface;
 use App\Models\Repositories\Statistics\StatisticsRepositoryInterface;
 use App\Services\Cron\Utility\CronUtility;
 use App\Services\OpenChat\OpenChatDailyCrawling;
+use App\Services\OpenChat\Updater\OpenChatPendingDeletionFlusher;
 use App\Services\OpenChat\SubCategory\OpenChatSubCategorySynchronizer;
 use App\Services\OpenChat\Utility\OpenChatServicesUtility;
 use App\Services\RankingPosition\RankingPositionDailyUpdater;
@@ -28,6 +29,7 @@ class DailyUpdateCronService
         private UpdateDailyRankingService $updateRankingService,
         private OpenChatSubCategorySynchronizer $openChatSubCategorySynchronizer,
         private MemberChangeFilterCacheRepositoryInterface $memberChangeFilterCacheRepository,
+        private OpenChatPendingDeletionFlusher $pendingDeletionFlusher,
     ) {
         $this->date = OpenChatServicesUtility::getCronModifiedStatsMemberDate();
     }
@@ -85,6 +87,13 @@ class DailyUpdateCronService
 
         CronUtility::addCronLog('ランキング外オープンチャットのクローリング完了: ' . $result . '件');
         unset($outOfRankId);
+
+        // 削除保留をまとめて処理（件数が閾値超過なら保留のまま）
+        try {
+            $this->pendingDeletionFlusher->flush();
+        } catch (\Throwable $e) {
+            CronUtility::addCronLog('削除保留の処理に失敗: ' . $e->getMessage());
+        }
         OpenChatDataForUpdaterWithCacheRepository::clearCache();
 
         if ($crawlingEndFlag)

@@ -39,7 +39,8 @@ MOCK_API_TYPE=fixed make up-mock
 GET /robots.txt
 GET /api/category/{categoryId}?sort=RANKING&limit=40&ct={token}
 GET /api/category/{categoryId}?sort=RISING&limit=40&ct={token}
-GET /api/square/{emid}?limit=1
+GET /api/square/{emid}?limit=1   # 旧API（LINE側は廃止済み。互換のため残置）
+GET /{jp|tw|th}/cover/{emid}     # ルームのカバーページHTML（Next.js RSC flight data を埋め込み。アプリはこれをパースする）
 GET /ti/g2/{ticket}
 GET /{imageHash}
 GET /{imageHash}/preview

@@ -70,6 +70,12 @@ CREATE TABLE `open_chat_deleted` (
   `deleted_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `open_chat_delete_pending`;
+CREATE TABLE `open_chat_delete_pending` (
+  `open_chat_id` int(11) NOT NULL,
+  `detected_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`open_chat_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DROP TABLE IF EXISTS `ranking_ban`;
 CREATE TABLE `ranking_ban` (
   `id` int(11) NOT NULL AUTO_INCREMENT,

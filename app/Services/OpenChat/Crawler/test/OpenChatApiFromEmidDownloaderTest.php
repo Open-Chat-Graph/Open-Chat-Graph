@@ -10,6 +10,7 @@ use App\Services\OpenChat\Crawler\OpenChatApiFromEmidDownloader;
 
 class OpenChatApiFromEmidDownloaderTest extends TestCase
 {
+    /** 実在するルーム（LINE のカバーページから取得する。ネットワークに接続する） */
     public function testOpenChatApiFromEmidDownloader()
     {
         /**
@@ -17,26 +18,26 @@ class OpenChatApiFromEmidDownloaderTest extends TestCase
          */
         $openChatApiOcDataFromEmidDownloader = app(OpenChatApiFromEmidDownloader::class);
 
-        $emid = "Fnc7dW-fmcEkr7R4uF86DrW-1Ve-RfHRT7urnv2h59Ief3TXxff6S3SyJBA";
+        $emid = "Qb7N-f2JfvD6eTQinZ_hWFsLFBMKoPpY1WO6_0WFSoss5iufuTTaY5p0FBw";
 
         $res = $openChatApiOcDataFromEmidDownloader->fetchOpenChatDto($emid);
         var_dump($res);
 
         $this->assertIsObject($res);
+        $this->assertSame($emid, $res->emid);
+        $this->assertNotEmpty($res->invitationTicket);
     }
 
-    public function testfetchOpenChatApiInvitationTicketFromEmid()
+    /** 存在しないルームは false（削除扱い） */
+    public function testNotFound()
     {
         /**
          * @var OpenChatApiFromEmidDownloader $openChatApiOcDataFromEmidDownloader
          */
         $openChatApiOcDataFromEmidDownloader = app(OpenChatApiFromEmidDownloader::class);
 
-        $emid = "Z9QNexmVncqPHZXrvr9OwyriDV8qaO-a9cziFgCzzOv6EWTKqoTbf76Hqq8";
+        $res = $openChatApiOcDataFromEmidDownloader->fetchOpenChatDto(str_repeat('A', 59));
 
-        $res = $openChatApiOcDataFromEmidDownloader->fetchOpenChatApiFromEmidDtoElement($emid);
-        var_dump($res);
-
-        $this->assertIsArray($res);
+        $this->assertFalse($res);
     }
 }

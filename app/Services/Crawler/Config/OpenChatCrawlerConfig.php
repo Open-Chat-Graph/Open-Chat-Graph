@@ -2,6 +2,8 @@
 
 namespace App\Services\Crawler\Config;
 
+use Shared\MimimalCmsConfig;
+
 class OpenChatCrawlerConfig implements OpenChatCrawlerConfigInterface
 {
     protected const LINE_INTERNAL_URL = 'https://line.me/ti/g2/';
@@ -14,8 +16,17 @@ class OpenChatCrawlerConfig implements OpenChatCrawlerConfigInterface
 
     /** openchat.line.me で実際に取得するパス（robots.txt で拒否されていないか確認する対象。下の generate*Url と対） */
     public const LINE_CRAWL_PATHS = [
-        '/api/square/',
+        '/jp/cover/',
+        '/tw/cover/',
+        '/th/cover/',
         '/api/category/',
+    ];
+
+    /** カバーページ URL のロケール（MimimalCmsConfig::$urlRoot → パス） */
+    public const COVER_PAGE_LOCALE = [
+        '' => 'jp',
+        '/tw' => 'tw',
+        '/th' => 'th',
     ];
 
     public const LINE_URL_MATCH_PATTERN = [
@@ -114,9 +125,11 @@ class OpenChatCrawlerConfig implements OpenChatCrawlerConfigInterface
         return self::STORE_IMG_QUALITY;
     }
 
+    /** ルームのカバーページ（2026-12 に /api/square/{emid} が廃止されたため、ここに埋め込まれたデータから取る） */
     public function generateOpenChatApiOcDataFromEmidUrl(string $emid): string
     {
-        return "https://openchat.line.me/api/square/{$emid}?limit=1";
+        $locale = self::COVER_PAGE_LOCALE[MimimalCmsConfig::$urlRoot] ?? 'jp';
+        return "https://openchat.line.me/{$locale}/cover/{$emid}";
     }
 
     public function generateOpenChatApiRankingDataUrl(string $category, string $ct): string

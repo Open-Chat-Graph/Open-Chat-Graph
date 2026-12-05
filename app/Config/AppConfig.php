@@ -283,6 +283,13 @@ class AppConfig
         '/tw' => 'ocgraph_ocreviewtw',
         '/th' => 'ocgraph_ocreviewth',
     ];
+    /**
+     * 削除保留（open_chat_delete_pending）の件数がこの値を超えたら、削除せず保留のままにする。
+     * LINE側の仕様変更・障害で404が大量発生しても、全ルームを誤って消さないための安全弁。
+     * 通常の削除は1日あたり平均約150件・最大約213件（JA）。
+     */
+    const OPEN_CHAT_DELETE_PENDING_LIMIT = 1000;
+
     const RANKING_HOUR_TABLE_NAME = 'statistics_ranking_hour';
     const RANKING_DAY_TABLE_NAME =  'statistics_ranking_hour24';
     const RANKING_WEEK_TABLE_NAME = 'statistics_ranking_week';
