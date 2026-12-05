@@ -18,6 +18,12 @@ use Shared\MimimalCmsConfig;
 
 class RankingBanTableUpdater
 {
+    /**
+     * ランキング総数が直近24時間の最大値に対してこの割合を下回る回は「取得欠け」とみなす。
+     * 平常時の毎時の揺れは0.4%未満（2026-01〜02の約700回の実績で最小99.68%）。
+     */
+    private const MIN_TOTAL_COUNT_RATIO = 0.99;
+
     public \DateTime $time;
 
     function __construct(
@@ -81,6 +87,32 @@ class RankingBanTableUpdater
         }
 
         return [$result, $existsListArray];
+    }
+
+    /**
+     * 今回のランキング取得総数が直近24時間に比べて大きく欠けているか
+     */
+    function isRankingDataIncomplete(): bool
+    {
+        $totals = $this->rankingPositionHourRepository->getRankingTotalCounts($this->time);
+        $currentTime = $this->time->format('Y-m-d H:i:s');
+
+        $current = $totals[$currentTime] ?? 0;
+        unset($totals[$currentTime]);
+        if (!$totals) {
+            return false;
+        }
+
+        $max = max($totals);
+        if ($current >= $max * self::MIN_TOTAL_COUNT_RATIO) {
+            return false;
+        }
+
+        CronUtility::addCronLog(
+            "[警告] ランキング総数が直近24時間の最大" . number_format($max) . "件に対し"
+                . number_format($current) . "件のため、新たなランキング未掲載の記録をスキップします"
+        );
+        return true;
     }
 
     private function updateTable(\DateTime $latestTime, array $deleteListArray)
@@ -226,7 +258,13 @@ class RankingBanTableUpdater
 
         [$insertOcArray, $deleteListArray] = $this->buildTableData($openChatArray, $this->time, $existsListArray);
 
+        // 再掲載の反映は、今回ランキングに載っていた部屋が根拠なので取得欠けの回でも行う
         $this->updateTable($this->time, $deleteListArray);
+
+        // 取得欠けの回は、載っているはずの部屋まで未掲載に見えるため、新たな未掲載は記録しない
+        if ($this->isRankingDataIncomplete()) {
+            return;
+        }
 
         $result = $this->crawlUpdateDeleteOpenChat($insertOcArray, $crawlLatestTime ?? $this->time);
 
