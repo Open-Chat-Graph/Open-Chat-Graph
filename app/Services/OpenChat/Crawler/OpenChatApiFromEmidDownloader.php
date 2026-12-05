@@ -15,14 +15,18 @@ class OpenChatApiFromEmidDownloader
     function __construct(
         private CrawlerFactory $crawlerFactory,
         private OpenChatApiFromEmidDtoFactory $openChatApiFromEmidDtoFactory,
-        private OpenChatCrawlerConfigInterface $config
+        private OpenChatCrawlerConfigInterface $config,
+        private LineCoverPageParser $coverPageParser,
     ) {
     }
 
     /**
-     * @return array|false 取得したオープンチャット
-     * 
-     * @throws \RuntimeException
+     * ルームのカバーページを取得してルーム情報を取り出す。
+     * （LINE が 2026-12 に /api/square/{emid} を廃止したため、カバーページに埋め込まれたデータから取る）
+     *
+     * @return array|false 取得したオープンチャット。404/400（ルームが存在しない）の場合は false
+     *
+     * @throws \RuntimeException 通信エラー、またはページの構造が想定と違う場合（削除扱いにはしない）
      */
     private function fetchFromEmid(string $emid): array|false
     {
@@ -32,16 +36,11 @@ class OpenChatApiFromEmidDownloader
 
         $response = $this->crawlerFactory->createCrawler($url, $ua, customHeaders: $headers, getCrawler: false);
 
-        if (!$response) {
+        if ($response === false) {
             return false;
         }
 
-        $responseArray = json_decode($response, true);
-        if (!is_array($responseArray)) {
-            return false;
-        }
-
-        return $responseArray;
+        return $this->coverPageParser->parse((string)$response, $emid);
     }
 
     /**
@@ -49,20 +48,9 @@ class OpenChatApiFromEmidDownloader
      */
     function fetchOpenChatDto(string $emid): OpenChatDto|false
     {
-        $response = $this->fetchFromEmid($emid);
-        if (!$response) {
+        $data = $this->fetchFromEmid($emid);
+        if (!$data) {
             return false;
-        }
-
-        // レスポンスにinvitationTicketとsquareを含める構造に変換
-        if (isset($response['invitationTicket']) && isset($response['square'])) {
-            $data = [
-                'invitationTicket' => $response['invitationTicket'],
-                'square' => $response['square'],
-            ];
-        } else {
-            // 古い形式の場合（後方互換性）
-            $data = $response;
         }
 
         return $this->openChatApiFromEmidDtoFactory->validateAndMapToOpenChatApiFromEmidDto($data);

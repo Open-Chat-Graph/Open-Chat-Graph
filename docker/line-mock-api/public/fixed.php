@@ -386,6 +386,71 @@ function generateSubcategories(int $categoryId, string $language): array
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 
+// ---- カバーページ(Next.js RSC flight data)生成 ----
+// 本物の https://openchat.line.me/{jp|tw|th}/cover/{emid} を模したHTMLを返す
+function coverEscapeDollar(string $s): string
+{
+    return str_starts_with($s, '$') ? '$' . $s : $s;
+}
+
+function buildCoverPageHtml(array $room, string $invitationTicket, string $pathLang): string
+{
+    $emid = $room['emid'];
+    $name = (string)$room['name'];
+    $desc = (string)$room['desc'];
+
+    $flight = '1:"$Sreact.fragment"' . "\n";
+    $flight .= '2:I["12345",["static/chunks/app-page.js"],"default"]' . "\n";
+
+    // 直前のTextRow（改行区切りなし）: 偽QRコード
+    $qr = 'data:image/png;base64,' . base64_encode(hash('sha256', $emid, true));
+    $flight .= '44:T' . dechex(strlen($qr)) . ',' . $qr;
+
+    // 長いdescはTextRowにアウトライン化して "$<hexid>" で参照
+    $descRow = '';
+    if (mb_strlen($desc) > 300) {
+        $descRow = '56:T' . dechex(strlen($desc)) . ',' . $desc;
+        $descValue = '$56';
+    } else {
+        $descValue = coverEscapeDollar($desc);
+    }
+
+    $props = [
+        'emid' => $emid,
+        'invitationTicket' => $invitationTicket,
+        'locale' => $pathLang,
+        'noteCount' => 8,
+        'qrCode' => '$44',
+        'shareUrl' => "https://openchat.line.me/{$pathLang}/cover/{$emid}",
+        'square' => [
+            'squareEmid' => $emid,
+            'name' => coverEscapeDollar($name),
+            'desc' => $descValue,
+            'profileImageObsHash' => $room['profileImageObsHash'],
+            'memberCount' => $room['memberCount'],
+            'joinMethodType' => $room['joinMethodType'],
+        ],
+        'children' => ['$L45', '$L46'],
+    ];
+    $flight .= '10:' . json_encode([['$', '$L43', null, $props], '$L47', '$L48', '$L49'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+    $flight .= $descRow;
+    $flight .= '47:["$","div",null,{}]' . "\n";
+    $flight .= '48:null' . "\n";
+
+    // 任意のUTF-8境界で3分割して push() に分ける（行境界とは無関係）
+    $len = mb_strlen($flight);
+    $cuts = [0, intdiv($len, 3), intdiv($len * 2, 3), $len];
+    $scripts = '<script>(self.__next_f=self.__next_f||[]).push([0])</script>';
+    for ($i = 0; $i < 3; $i++) {
+        $chunk = mb_substr($flight, $cuts[$i], $cuts[$i + 1] - $cuts[$i]);
+        $json = str_replace('<', '\u003c', json_encode($chunk, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $scripts .= '<script>self.__next_f.push([1,' . $json . '])</script>';
+    }
+
+    return '<!DOCTYPE html><html lang="' . $pathLang . '"><head><meta charset="utf-8"><title>LINE OpenChat</title></head><body>'
+        . $scripts . '</body></html>';
+}
+
 $requestUri = $_SERVER['REQUEST_URI'];
 
 try {
@@ -471,9 +536,18 @@ try {
         exit;
     }
 
-    // スクエア詳細API
-    if (preg_match('#^/api/square/([a-zA-Z0-9_-]+)\?limit=1$#', $requestUri, $matches)) {
-        $emid = $matches[1];
+    // スクエア詳細API / カバーページ(/{jp|tw|th}/cover/{emid})。ルーム検索ロジックは共通
+    if (preg_match('#^/api/square/([a-zA-Z0-9_-]+)\?limit=1$#', $requestUri, $matches)
+        || preg_match('#^/(jp|tw|th)/cover/([a-zA-Z0-9_-]+)(?:\?.*)?$#', $requestUri, $matches)) {
+        $isCover = count($matches) === 3;
+        if ($isCover) {
+            // カバーページはパスの言語を採用（アプリは x-lal も送るので両者は一致する）
+            $coverPathLang = $matches[1];
+            $language = $coverPathLang === 'jp' ? 'ja' : $coverPathLang;
+            $emid = $matches[2];
+        } else {
+            $emid = $matches[1];
+        }
 
         // デバッグログ（削除済み - JSONレスポンスへのWarning出力を防ぐ）
 
@@ -559,6 +633,12 @@ try {
 
         // invitationTicket生成
         $invitationTicket = substr($room['emid'], 0, 10);
+
+        if ($isCover) {
+            header('Content-Type: text/html; charset=utf-8');
+            echo buildCoverPageHtml($room, $invitationTicket, $coverPathLang);
+            exit;
+        }
 
         echo json_encode([
             'square' => [

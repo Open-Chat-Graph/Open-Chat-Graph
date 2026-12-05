@@ -116,7 +116,13 @@ class MockOpenChatCrawlerConfig implements OpenChatCrawlerConfigInterface
 
     public function generateOpenChatApiOcDataFromEmidUrl(string $emid): string
     {
-        return self::MOCK_API_BASE_URL . "/api/square/{$emid}?limit=1";
+        $prefix = match (\Shared\MimimalCmsConfig::$urlRoot) {
+            '/tw' => 'tw',
+            '/th' => 'th',
+            default => 'jp',
+        };
+
+        return self::MOCK_API_BASE_URL . "/{$prefix}/cover/{$emid}";
     }
 
     public function generateOpenChatApiRankingDataUrl(string $category, string $ct): string

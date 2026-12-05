@@ -18,7 +18,7 @@ class CrawlerFactoryTest extends TestCase
         $crawlerFactory = app(CrawlerFactory::class);
 
         // ターゲットのURL
-        $url = 'https://openchat.line.me/api/square/-FqPIR-ZPxM-3FzBpaW2wNwsGiDL5dw7JV3z-kksg9Er_7RajR3Xh1RYA7A?limit=1';
+        $url = 'https://openchat.line.me/jp/cover/Qb7N-f2JfvD6eTQinZ_hWFsLFBMKoPpY1WO6_0WFSoss5iufuTTaY5p0FBw';
 
         // ヘッダー情報を設定
         $headers = [

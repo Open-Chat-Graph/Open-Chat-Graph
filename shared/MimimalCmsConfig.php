@@ -23,6 +23,7 @@ class MimimalCmsConfig
         \App\Models\Repositories\OpenChatRepositoryInterface::class => \App\Models\Repositories\OpenChatRepository::class,
         \App\Models\Repositories\UpdateOpenChatRepositoryInterface::class => \App\Models\Repositories\UpdateOpenChatRepository::class,
         \App\Models\Repositories\DeleteOpenChatRepositoryInterface::class => \App\Models\Repositories\DeleteOpenChatRepository::class,
+        \App\Models\Repositories\OpenChatDeletePendingRepositoryInterface::class => \App\Models\Repositories\OpenChatDeletePendingRepository::class,
         \App\Models\Repositories\SyncOpenChatStateRepositoryInterface::class => \App\Models\Repositories\SyncOpenChatStateRepository::class,
         \App\Models\Repositories\MemberChangeFilterCacheRepositoryInterface::class => \App\Models\Repositories\MemberChangeFilterCacheRepository::class,
         \App\Models\Repositories\AllRoomStatsRepositoryInterface::class => \App\Models\Repositories\AllRoomStatsRepository::class,
