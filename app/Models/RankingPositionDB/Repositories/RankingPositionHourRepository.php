@@ -381,6 +381,27 @@ class RankingPositionHourRepository implements RankingPositionHourRepositoryInte
         RankingPositionDB::execute("DELETE FROM member WHERE time between '{$timeStr2}' AND '{$timeStr}'");
     }
 
+    public function getRankingTotalCounts(\DateTime $endTime): array
+    {
+        $end = $endTime->format('Y-m-d H:i:s');
+        $start = (clone $endTime)->modify('-24 hour')->format('Y-m-d H:i:s');
+
+        $rows = RankingPositionDB::fetchAll(
+            "SELECT
+                time,
+                SUM(total_count_ranking) AS total
+            FROM
+                total_count
+            WHERE
+                time BETWEEN :start AND :end
+            GROUP BY
+                time",
+            compact('start', 'end')
+        );
+
+        return array_map('intval', array_column($rows, 'total', 'time'));
+    }
+
     /**
      * @return array{total_count_all_category_rising:int, total_count_all_category_ranking:int}
      */

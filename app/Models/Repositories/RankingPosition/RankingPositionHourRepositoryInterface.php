@@ -53,6 +53,13 @@ interface RankingPositionHourRepositoryInterface
     public function insertTotalCount(string $fileTime): array;
 
     /**
+     * 指定時刻までの24時間分の、毎時ランキング総数（全カテゴリ合計）
+     *
+     * @return array<string, int> time(Y-m-d H:i:s) => 総数
+     */
+    public function getRankingTotalCounts(\DateTime $endTime): array;
+
+    /**
      * 指定日の毎時ランキングデータからOHLCを集約する。
      *
      * - その日にランキングに一度でも掲載されたルームのみレコードを生成する
