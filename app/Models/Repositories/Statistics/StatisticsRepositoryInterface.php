@@ -63,7 +63,8 @@ interface StatisticsRepositoryInterface
      * narrative 用のメンバー数メトリクス (daily の member スナップショットから集約)。
      *
      * statistics_ohlc はランキング掲載日しか記録されず欠損が出るため、欠損のない
-     * daily の statistics テーブルを使う。単日最大伸びは日次差分 (LAG) で算出。
+     * daily の statistics テーブルを使う。単日最大伸びは日次差分 (LAG) で算出し、
+     * 前日の記録がない日 (記録が飛んでいる日) の差は複数日分の変化なので数えない。
      *
      * all_time_peak / all_time_peak_date は 200 日 window 外も含む全期間の最大値。
      * 長期的な縮小 (現在がピークを大きく下回る) の検知に使う。

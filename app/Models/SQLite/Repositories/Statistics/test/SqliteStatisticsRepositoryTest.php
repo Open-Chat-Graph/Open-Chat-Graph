@@ -368,4 +368,64 @@ class SqliteStatisticsRepositoryTest extends TestCase
             'データが存在しない場合、空配列を返すこと'
         );
     }
+
+    /**
+     * テスト: 単日最大伸びは記録が連続した日の差だけで決まる
+     *
+     * 記録が飛んだ区間 (12/2 → 12/6) の差 +29 は 4 日分の変化なので「単日」に数えず、
+     * 連続した日の最大 +5 (11/30 → 12/1) を返すこと
+     */
+    public function testMaxSingleDayGrowthIgnoresGaps(): void
+    {
+        $this->useTestPdoForReader();
+
+        $rows = [
+            ['2026-11-30', 100],
+            ['2026-12-01', 105],
+            ['2026-12-02', 106],
+            // 12/3〜12/5 は記録なし
+            ['2026-12-06', 135],
+            ['2026-12-07', 137],
+        ];
+        $stmt = SQLiteStatistics::$pdo->prepare("INSERT INTO statistics (open_chat_id, member, date) VALUES (900, ?, ?)");
+        foreach ($rows as [$date, $member]) {
+            $stmt->execute([$member, $date]);
+        }
+
+        $m = $this->repository->getMemberMetricsForNarrative(900, '2026-12-08');
+
+        $this->assertSame(5, $m['max_single_day_growth']);
+        $this->assertSame('2026-12-01', $m['max_growth_date']);
+        $this->assertSame(137, $m['curr']);
+        $this->assertSame(5, $m['sample_n']);
+    }
+
+    /**
+     * テスト: 連続した日が 1 組もなければ単日最大伸びは null
+     */
+    public function testMaxSingleDayGrowthNullWhenNoConsecutiveDays(): void
+    {
+        $this->useTestPdoForReader();
+
+        $stmt = SQLiteStatistics::$pdo->prepare("INSERT INTO statistics (open_chat_id, member, date) VALUES (901, ?, ?)");
+        $stmt->execute([100, '2026-12-01']);
+        $stmt->execute([130, '2026-12-05']);
+
+        $m = $this->repository->getMemberMetricsForNarrative(901, '2026-12-08');
+
+        $this->assertNull($m['max_single_day_growth']);
+        $this->assertNull($m['max_growth_date']);
+    }
+
+    /**
+     * getMemberMetricsForNarrative は WEB_READER モードで接続し直すため、
+     * テスト用 PDO をそのモードの接続として扱わせる
+     */
+    private function useTestPdoForReader(): void
+    {
+        $prop = new \ReflectionProperty(\App\Models\SQLite\AbstractSQLite::class, 'connectedMode');
+        $modes = $prop->getValue();
+        $modes[SQLiteStatistics::class] = SQLiteStatistics::WEB_READER['mode'];
+        $prop->setValue(null, $modes);
+    }
 }
