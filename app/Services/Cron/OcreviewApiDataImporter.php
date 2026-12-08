@@ -10,7 +10,7 @@ use App\Models\SQLite\SQLiteInsertImporter;
 use App\Models\SQLite\SQLiteStatistics;
 use App\Models\SQLite\SQLiteRankingPosition;
 use App\Models\SQLite\SQLiteOcgraphSqlapi;
-use App\Services\Admin\AdminTool;
+use App\Services\Cron\Utility\CronUtility;
 use PDO;
 use PDOStatement;
 
@@ -42,16 +42,22 @@ class OcreviewApiDataImporter
     protected PDO $sqliteRankingPositionPdo;
 
     /** Discord通知カウンター */
-    private int $discordNotificationCount = 0;
+    private int $progressLogCount = 0;
 
     /** Discord通知間隔（何件処理するごとに通知するか） */
-    private const DISCORD_NOTIFY_INTERVAL = 100;
+    private const PROGRESS_LOG_INTERVAL = 100;
 
     /** チャンクサイズ（MySQL一括処理） */
     private const CHUNK_SIZE = 2000;
 
     /** チャンクサイズ（SQLite一括処理） */
     private const CHUNK_SIZE_SQLITE = 10000;
+
+    /** open_chat → openchat_master で取り込む全列（transformOpenChatRow の入力） */
+    private const OPEN_CHAT_ALL_COLUMNS = 'id, emid, name, url, description, img_url, member, emblem, category, join_method_type, api_created_at, created_at, updated_at';
+
+    /** 毎時の全件照合で突き合わせる照合キー列（transformOpenChatScanRow の入力。名前・説明・画像の文字列列は含めない） */
+    private const OPEN_CHAT_SCAN_COLUMNS = 'id, emid, url, member, emblem, category, join_method_type, api_created_at, created_at, updated_at';
 
     public function __construct(
         private SQLiteInsertImporter $sqlImporter,
@@ -67,7 +73,7 @@ class OcreviewApiDataImporter
     {
         $this->initializeConnections();
 
-        // オープンチャットマスターデータのインポート（差分同期）
+        // オープンチャットマスターデータのインポート（全件照合による差分同期）
         $this->importOpenChatMaster();
 
         // 現存オープンチャットIDのインポート（全件洗い替え）
@@ -147,98 +153,212 @@ class OcreviewApiDataImporter
     }
 
     /**
-     * オープンチャットマスターデータのインポート
+     * オープンチャットマスターデータのインポート（全件照合による差分同期）
      *
      * 【差分同期の仕組み】
-     * ターゲットDBの last_updated_at の最大値を取得し、それ以降に更新されたレコードのみをソースから取得。
-     * 実行が中断されていても、前回の最終更新時点から自動的に差分を取り込みます。
+     * open_chat の全行を id 順に走査し、openchat_master の同じ部屋と照合キー列
+     * （名前・説明・画像を除く全列: updated_at・メンバー数・参加URL・参加方法・カテゴリ・バッジ・emid・作成日時・登録日時）
+     * を突き合わせて、違う行だけを反映する。
+     * - ターゲットに無い行／メンバー数以外の照合キー列が違う行 → 全列を取り直して UPSERT
+     * - メンバー数だけが違う行 → current_member_count だけを一括 UPDATE
      *
-     * さらに、updated_at が更新されていなくてもメンバー数が変更されている場合は
-     * syncMemberCountDifferences() で同期します。
+     * 【透かし方式（WHERE updated_at >= MAX(last_updated_at)）をやめた理由】
+     * open_chat.updated_at は「書き込んだ時刻」ではない。既存行の更新はクローラ起動時の cron 時刻
+     * （OpenChatUpdaterDtoFactory: 毎時の HH:30:00 で固定）、新規行の登録は実時刻（FROM_UNIXTIME(time())）が入る。
+     * そのため毎時処理の取り込みで新規行の実時刻（例 00:52:13）まで透かしが進んだ後に、
+     * 日次クローリング（数十分〜数時間続き、スタンプは 23:30:00 / 00:30:00 のまま）が書いた行は
+     * 透かしより古く、以後ずっと取り込まれなかった（本番で全体の約4%・1.1万部屋が古いまま残っていた）。
+     * 参加URL（updateUrl）・参加方法も updated_at を動かさずに変わることがあり、透かし方式では追随できなかった
+     * （本番で参加URL 約9千件・参加方法 約1.5千件がずれていた）。
+     * 全件照合は書き込み順・スタンプの付け方・取り込みの中断に左右されず、照合のたびに必ず収束する。
+     * 照合キー列だけの走査なので約26万行でも数秒で終わる。
      *
-     * テスト時にアクセス可能にするためprotectedに変更
+     * 名前・説明・画像の変更は必ず updated_at の更新を伴う（OpenChatUpdaterDtoFactory）ので、
+     * 毎時は照合キー列だけで足りる（重い文字列列を毎時全件読まないため）。
+     * 全列の突き合わせは resyncOpenChatMasterAllColumns()（管理画面から一度だけ）。
+     *
+     * テスト時にアクセス可能にするためprotected
      */
     protected function importOpenChatMaster(): void
     {
-        // ターゲットDBから最終更新日時を取得（差分同期の起点）
-        $stmt = $this->targetPdo->query("SELECT MAX(last_updated_at) as max_updated FROM openchat_master");
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        $lastUpdated = $result['max_updated'] ?? '1970-01-01 00:00:00';
+        $this->syncOpenChatMaster(compareAllColumns: false);
+    }
 
-        // ソースDBから差分レコード数を取得
-        $countQuery = "SELECT COUNT(*) FROM open_chat WHERE updated_at >= ?";
-        $countStmt = $this->sourcePdo->prepare($countQuery);
-        $countStmt->execute([$lastUpdated]);
-        $totalCount = $countStmt->fetchColumn();
+    /**
+     * openchat_master を open_chat と全列で照合し、違う行をすべて取り直す（一度きりの埋め直し用）。
+     *
+     * 管理画面 /admin/apidb_resync_master からバックグラウンドで実行する。毎時の照合（キー列のみ）で
+     * 拾えない「updated_at は同じだが中身が違う行」まで含めて揃える。冪等なので何度実行してもよい。
+     *
+     * @return int 取り直した（UPSERT・メンバー数更新した）行数
+     */
+    public function resyncOpenChatMasterAllColumns(): int
+    {
+        $this->initializeConnections();
+        return $this->syncOpenChatMaster(compareAllColumns: true);
+    }
 
-        if ($totalCount === 0) {
-            // updated_at が更新されていない場合でも、メンバー数の差分をチェック
-            $this->syncMemberCountDifferences();
+    /**
+     * open_chat を id 順に走査して openchat_master と照合し、差分のある行だけを反映する。
+     *
+     * ページングは OFFSET ではなく id のキーセット（WHERE id > 前回の最終id）で行う。
+     * 走査中に部屋の追加・削除があっても行の取りこぼし・重複が起きない。
+     *
+     * @param bool $compareAllColumns true: 全列を照合（管理画面からの一括照合）／false: 照合キー列のみ（毎時）
+     * @return int 反映した行数
+     */
+    private function syncOpenChatMaster(bool $compareAllColumns): int
+    {
+        $sourceColumns = $compareAllColumns ? self::OPEN_CHAT_ALL_COLUMNS : self::OPEN_CHAT_SCAN_COLUMNS;
+        $sourceStmt = $this->sourcePdo->prepare(
+            "SELECT {$sourceColumns} FROM open_chat WHERE id > ? ORDER BY id LIMIT ?"
+        );
 
-            // レコード数の整合性を検証し、不一致があれば修正
-            $this->verifyAndFixRecordCount(
-                'open_chat',
-                'openchat_master',
-                'id',
-                'openchat_id',
-                fn($row) => $this->transformOpenChatRow($row)
+        $syncedCount = 0;
+        $lastId = 0;
+
+        while (true) {
+            $sourceStmt->bindValue(1, $lastId, PDO::PARAM_INT);
+            $sourceStmt->bindValue(2, self::CHUNK_SIZE, PDO::PARAM_INT);
+            $sourceStmt->execute();
+            $rows = $sourceStmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if (empty($rows)) {
+                break;
+            }
+
+            $lastId = (int)$rows[array_key_last($rows)]['id'];
+            $expectedRows = array_map(
+                fn(array $row) => $compareAllColumns ? $this->transformOpenChatRow($row) : $this->transformOpenChatScanRow($row),
+                $rows
             );
-            return;
+
+            $targetRows = $this->fetchTargetOpenChatMasterRows(
+                array_keys($expectedRows[0]),
+                (int)$rows[0]['id'],
+                $lastId
+            );
+
+            $fullSyncIds = [];
+            $memberOnlyUpdates = [];
+            foreach ($expectedRows as $expected) {
+                $id = (int)$expected['openchat_id'];
+                $target = $targetRows[$id] ?? null;
+
+                if ($target === null) {
+                    $fullSyncIds[] = $id;
+                    continue;
+                }
+
+                $diffColumns = $this->diffColumns($expected, $target);
+                if ($diffColumns === []) {
+                    continue;
+                }
+
+                if ($diffColumns === ['current_member_count']) {
+                    $memberOnlyUpdates[] = ['id' => $id, 'member' => $expected['current_member_count']];
+                } else {
+                    $fullSyncIds[] = $id;
+                }
+            }
+
+            if ($memberOnlyUpdates === [] && $fullSyncIds === []) {
+                continue;
+            }
+
+            // チャンク単位でまとめてコミット（行ごとの自動コミットによる fsync の連発を避ける）
+            $this->targetPdo->beginTransaction();
+            try {
+                $this->bulkUpdateTargetRecordsSqlite($memberOnlyUpdates);
+
+                if ($fullSyncIds !== []) {
+                    // 全列照合ではすでに全列を持っているので取り直さない
+                    $fullSyncIdSet = array_flip($fullSyncIds);
+                    $fullRows = $compareAllColumns
+                        ? array_values(array_filter($expectedRows, fn(array $row) => isset($fullSyncIdSet[(int)$row['openchat_id']])))
+                        : $this->fetchSourceOpenChatRowsByIds($fullSyncIds);
+
+                    $this->sqliteUpsert('openchat_master', $fullRows);
+                }
+
+                $this->targetPdo->commit();
+            } catch (\Throwable $e) {
+                if ($this->targetPdo->inTransaction()) {
+                    $this->targetPdo->rollBack();
+                }
+                throw $e;
+            }
+
+            $syncedCount += count($memberOnlyUpdates) + count($fullSyncIds);
         }
 
-        // 差分レコードのみを取得
-        $query = "
-            SELECT
-                id,
-                emid,
-                name,
-                url,
-                description,
-                img_url,
-                member,
-                emblem,
-                category,
-                join_method_type,
-                api_created_at,
-                created_at,
-                updated_at
-            FROM open_chat
-            WHERE updated_at >= ?
-            ORDER BY id
-            LIMIT ? OFFSET ?
-        ";
+        return $syncedCount;
+    }
 
-        $stmt = $this->sourcePdo->prepare($query);
-
-        $this->processInChunks(
-            $stmt,
-            [1 => [$lastUpdated, PDO::PARAM_STR]],
-            $totalCount,
-            self::CHUNK_SIZE,
-            function (array $rows) {
-                $data = [];
-                foreach ($rows as $row) {
-                    $data[] = $this->transformOpenChatRow($row);
-                }
-
-                if (!empty($data)) {
-                    // SQLiteのUPSERT（INSERT OR REPLACE）でデータを更新
-                    $this->sqliteUpsert('openchat_master', $data);
-                }
-            },
+    /**
+     * openchat_master から id 範囲の行を取得する（照合用）
+     *
+     * IN 句ではなく範囲で引く（SQLite のパラメータ数上限を気にしなくてよく、主キーの範囲走査で速い）。
+     * 範囲内の削除済み部屋の行も返るが、呼び出し側はソースにある id しか見ないので問題ない。
+     *
+     * @param string[] $columns
+     * @return array<int, array<string, mixed>> openchat_id => 行
+     */
+    private function fetchTargetOpenChatMasterRows(array $columns, int $minId, int $maxId): array
+    {
+        $stmt = $this->targetPdo->prepare(
+            'SELECT ' . implode(', ', $columns) . ' FROM openchat_master WHERE openchat_id BETWEEN ? AND ?'
         );
+        $stmt->execute([$minId, $maxId]);
 
-        // updated_at が更新されていないメンバー数の変更も同期
-        $this->syncMemberCountDifferences();
+        $result = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $result[(int)$row['openchat_id']] = $row;
+        }
+        return $result;
+    }
 
-        // レコード数の整合性を検証し、不一致があれば修正
-        $this->verifyAndFixRecordCount(
-            'open_chat',
-            'openchat_master',
-            'id',
-            'openchat_id',
-            fn($row) => $this->transformOpenChatRow($row)
-        );
+    /**
+     * ソースから指定 id の行を全列取得し、openchat_master 形式に変換して返す
+     *
+     * @param int[] $ids
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchSourceOpenChatRowsByIds(array $ids): array
+    {
+        $result = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $stmt = $this->sourcePdo->prepare(
+                'SELECT ' . self::OPEN_CHAT_ALL_COLUMNS . " FROM open_chat WHERE id IN ({$placeholders})"
+            );
+            $stmt->execute($chunk);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $result[] = $this->transformOpenChatRow($row);
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * 2行の同名列を比べ、値が違う列名を返す（MySQL と SQLite の型の差を吸収して文字列で比較）
+     *
+     * @return string[]
+     */
+    private function diffColumns(array $expected, array $actual): array
+    {
+        $diff = [];
+        foreach ($expected as $column => $value) {
+            $other = $actual[$column] ?? null;
+            $same = $value === null
+                ? $other === null
+                : $other !== null && (string)$value === (string)$other;
+
+            if (!$same) {
+                $diff[] = $column;
+            }
+        }
+        return $diff;
     }
 
     /**
@@ -253,6 +373,27 @@ class OcreviewApiDataImporter
             'invitation_url' => $row['url'],
             'description' => $row['description'],
             'profile_image_url' => $row['img_url'],
+            'current_member_count' => $row['member'],
+            'verification_badge' => $this->convertEmblem($row['emblem']),
+            'category_id' => $row['category'],
+            'join_method' => $this->convertJoinMethod($row['join_method_type']),
+            'established_at' => $this->convertUnixTimeToDatetime($row['api_created_at']),
+            'first_seen_at' => $row['created_at'],
+            'last_updated_at' => $row['updated_at'],
+        ];
+    }
+
+    /**
+     * 毎時の照合用：照合キー列だけを openchat_master 形式に変換する
+     *
+     * transformOpenChatRow() の部分集合。照合キー列を増やすときは両方と OPEN_CHAT_SCAN_COLUMNS を揃える。
+     */
+    private function transformOpenChatScanRow(array $row): array
+    {
+        return [
+            'openchat_id' => $row['id'],
+            'line_internal_id' => $row['emid'],
+            'invitation_url' => $row['url'],
             'current_member_count' => $row['member'],
             'verification_badge' => $this->convertEmblem($row['emblem']),
             'category_id' => $row['category'],
@@ -351,11 +492,11 @@ class OcreviewApiDataImporter
      */
     private function log(string $message): void
     {
-        $this->discordNotificationCount++;
+        $this->progressLogCount++;
 
-        // 初回または100件ごとにDiscord通知を送信
-        if ($this->discordNotificationCount % self::DISCORD_NOTIFY_INTERVAL === 0) {
-            AdminTool::sendDiscordNotify($message);
+        // 100回に1回だけ cron ログへ残す（進捗は Discord に送らない。うるさいだけで対応不要なため）
+        if ($this->progressLogCount % self::PROGRESS_LOG_INTERVAL === 0) {
+            CronUtility::addCronLog($message);
         }
     }
 
@@ -721,87 +862,6 @@ class OcreviewApiDataImporter
             //     $this->targetPdo
             // );
         }
-    }
-
-    /**
-     * ソースとターゲット間のメンバー数差分を同期
-     *
-     * updated_at が更新されていなくてもメンバー数のみが変更されているケースを検知して同期します。
-     *
-     * 【差分同期の仕組み】
-     * ターゲットDB内の全レコードとソースDBのメンバー数を比較し、差分があるレコードのみを更新。
-     * この処理により、updated_at が更新されなかったメンバー数の変更も漏れなく同期されます。
-     */
-    private function syncMemberCountDifferences(): void
-    {
-        // ターゲットDB内の全レコードを取得（比較用）
-        $targetData = $this->getAllTargetRecords();
-
-        if (empty($targetData)) {
-            return;
-        }
-
-        // 効率的な比較のために連想配列に変換
-        $targetLookup = [];
-        foreach ($targetData as $record) {
-            $targetLookup[$record['openchat_id']] = $record['current_member_count'];
-        }
-
-        // ソースDBの総レコード数を取得
-        $totalCount = $this->sourcePdo->query("SELECT COUNT(*) FROM open_chat")->fetchColumn();
-
-        if ($totalCount === 0) {
-            return;
-        }
-
-        // ソースレコードをチャンク単位で処理し、差分を検出
-        $query = "
-            SELECT id, member
-            FROM open_chat
-            ORDER BY id
-            LIMIT ? OFFSET ?
-        ";
-
-        $stmt = $this->sourcePdo->prepare($query);
-
-        $this->processInChunks(
-            $stmt,
-            [],
-            $totalCount,
-            self::CHUNK_SIZE,
-            function (array $rows) use ($targetLookup) {
-                $updatesNeeded = [];
-
-                foreach ($rows as $row) {
-                    $openchatId = $row['id'];
-
-                    // ターゲットに存在し、メンバー数が異なるレコードを抽出
-                    if (isset($targetLookup[$openchatId])) {
-                        $targetMemberCount = $targetLookup[$openchatId];
-
-                        // メンバー数の差分をチェック
-                        if ($row['member'] !== $targetMemberCount) {
-                            $updatesNeeded[] = $row;
-                        }
-                    }
-                }
-
-                if (!empty($updatesNeeded)) {
-                    $this->bulkUpdateTargetRecordsSqlite($updatesNeeded);
-                }
-            },
-        );
-    }
-
-    /**
-     * ターゲットDB内の全レコードを取得（比較用）
-     */
-    private function getAllTargetRecords(): array
-    {
-        $query = "SELECT openchat_id, current_member_count FROM openchat_master";
-        $stmt = $this->targetPdo->prepare($query);
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

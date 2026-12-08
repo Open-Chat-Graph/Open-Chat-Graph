@@ -39,7 +39,6 @@ class UpdateRecommendStaticDataService
             if ($this->state->getBool(StateType::isUpdateRecommendStaticDataActive)) {
                 $message = 'おすすめ静的データ生成: 既に実行中のため前回の処理をkill';
                 CronUtility::addCronLog($message);
-                AdminTool::sendDiscordNotify($message);
 
                 // 自分以外のバックグラウンドプロセスをkill
                 CronUtility::addCronLog('kill結果: ' . $this->launcher->killOtherInstances(BatchScript::updateRecommendStaticData));
