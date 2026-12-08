@@ -81,6 +81,9 @@ Repository を新規作成するときは必ず `XxxRepositoryInterface` を作�
 - 例外→HTTP コード対応: `MimimalCmsConfig::$httpErrors` ＋ `app/Exceptions/`
 - アプリ固有の例外ハンドリング: `app/Exceptions/Handlers/ApplicationExceptionHandler`（`$exceptionMap`）
 - 未処理例外（500）の通知: `ApplicationExceptionHandler::reportUnhandledException()`（本番・stg で Discord 通知）
+- **Discord 通知（`AdminTool::sendDiscordNotify`）はエラーと要対応の異常だけ**。処理の開始・進捗・完了は
+  `CronUtility::addCronLog` で cron ログに残し、Discord には送らない（本人が「うるさい」と指摘。genetop・
+  アーカイブ取り込み・タグ再適用・ランキング除外の進捗通知を 2026-12-08 に cron ログへ移した）
 - `getIP()` が信用するプロキシヘッダ: `MimimalCmsConfig::$trustedIpHeaders`（CF-Connecting-IP のみ）
 - DI 差し替え: `app/ServiceProvider/`
 - DB 接続の解放など: app 側の Repository にメソッドを生やしてコントローラから呼ぶ

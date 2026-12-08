@@ -46,7 +46,6 @@ class RebuildAllRecommendTagsService
                     // 既定（待機）: 実行中なら何もせず終了し、前のランを完走させる。
                     $message = 'rebuildAllViaShadowSwap: 既に実行中のためスキップ at ' . $now;
                     CronUtility::addCronLog($message);
-                    AdminTool::sendDiscordNotify($message);
                     return;
                 }
 
@@ -57,7 +56,6 @@ class RebuildAllRecommendTagsService
                 // 先行ランを途中 kill しても live は不整合にならない（本ランが全件作り直す）。
                 $message = 'rebuildAllViaShadowSwap: 既に実行中のため前回の処理をkillして再実行 at ' . $now;
                 CronUtility::addCronLog($message);
-                AdminTool::sendDiscordNotify($message);
 
                 // 自分以外の tag_update.php をkill（killされた側は finally が走らずフラグを
                 // 下ろせないため、この後こちらで立て直して所有する）
@@ -69,7 +67,8 @@ class RebuildAllRecommendTagsService
             $this->rebuildLock->acquire();
 
             try {
-                AdminTool::sendDiscordNotify('rebuildAllViaShadowSwap start at ' . $now);
+                // 進捗は cron ログだけに残す（Discord は失敗時だけ）
+                CronUtility::addCronLog('rebuildAllViaShadowSwap start at ' . $now);
                 if (MimimalCmsConfig::$urlRoot === '') {
                     // base/ja: ロック競合を避ける安全なシャドウスワップ方式
                     $this->recommendUpdater->rebuildAllViaShadowSwap();
@@ -84,7 +83,7 @@ class RebuildAllRecommendTagsService
                 if (is_file($jsonPath)) {
                     $this->state->setString(StateType::recommendTagsJsonHash, hash('sha256', (string)file_get_contents($jsonPath)));
                 }
-                AdminTool::sendDiscordNotify('rebuildAllViaShadowSwap done at ' . $now);
+                CronUtility::addCronLog('rebuildAllViaShadowSwap done at ' . $now);
             } finally {
                 // 成否に関わらず必ずフラグを下ろす
                 $this->rebuildLock->release();
@@ -101,9 +100,9 @@ class RebuildAllRecommendTagsService
             // 差分の updateRecommendTables → 静的データ生成 → CDN purge のみが動く。
             // tw/th の場合も同様に静的データ生成 → CDN purge が走る。
             // ──────────────────────────────────────────────
-            AdminTool::sendDiscordNotify('chain to update_recommend_static_data.php at ' . date('Y-m-d H:i:s'));
+            CronUtility::addCronLog('chain to update_recommend_static_data.php at ' . date('Y-m-d H:i:s'));
             $this->launcher->launchSync(BatchScript::updateRecommendStaticData, MimimalCmsConfig::$urlRoot);
-            AdminTool::sendDiscordNotify('update_recommend_static_data.php done at ' . date('Y-m-d H:i:s'));
+            CronUtility::addCronLog('update_recommend_static_data.php done at ' . date('Y-m-d H:i:s'));
         } catch (\Throwable $e) {
             CronUtility::addCronLog($e->__toString());
             AdminTool::sendDiscordNotify($e->__toString());

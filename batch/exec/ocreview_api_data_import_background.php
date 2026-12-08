@@ -75,14 +75,13 @@ const RESYNC_MASTER_ALL_COLUMNS = '--resync-master-all-columns';
 
     if ($resyncMasterAllColumns) {
         // 取りこぼした部屋情報の一括埋め直し（冪等・何度実行してもよい）
-        AdminTool::sendDiscordNotify('アーカイブ用DB 部屋情報の全列照合を開始');
+        CronUtility::addCronLog('アーカイブ用DB 部屋情報の全列照合を開始');
         $syncedCount = $importer->resyncOpenChatMasterAllColumns();
 
         $state->setArray(StateType::ocreviewApiDataImportBackground, []);
 
         $message = "アーカイブ用DB 部屋情報の全列照合が完了: {$syncedCount}件を取り直しました";
         CronUtility::addCronLog($message);
-        AdminTool::sendDiscordNotify($message);
         return;
     }
 
