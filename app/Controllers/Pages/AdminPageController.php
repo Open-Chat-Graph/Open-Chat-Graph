@@ -78,13 +78,13 @@ class AdminPageController
     /**
      * アーカイブ用DB（sqlapi）の部屋情報 openchat_master を open_chat と全列で照合し、違う行を取り直す（バックグラウンド）
      * 毎時の取り込みで取りこぼしていた部屋情報（名前・画像・説明・参加URL等）を一度だけ埋め直す用。冪等。
-     * 実行中の毎時取り込みがあれば終わるのを待ってから始める。完了件数は Discord と cron ログに出る。
+     * 実行中の毎時取り込みがあれば終わるのを待ってから始める。完了件数は cron ログに出る（中止したときだけ Discord に通知）。
      */
     function apidb_resync_master()
     {
         $this->batchScriptLauncher->launchInBackground(BatchScript::ocreviewApiDataImportBackground, '--resync-master-all-columns');
 
-        return view('admin/admin_message_page', ['title' => 'exec', 'message' => BatchScript::ocreviewApiDataImportBackground->absolutePath() . ' --resync-master-all-columns を背景実行しました（完了件数は Discord に通知されます）。']);
+        return view('admin/admin_message_page', ['title' => 'exec', 'message' => BatchScript::ocreviewApiDataImportBackground->absolutePath() . ' --resync-master-all-columns を背景実行しました（完了件数は cron ログに出ます。中止したときだけ Discord に通知されます）。']);
     }
 
     /**
