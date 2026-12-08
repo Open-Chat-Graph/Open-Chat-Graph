@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\RankingBan;
 
-use App\Services\Admin\AdminTool;
+use App\Services\Cron\Utility\CronUtility;
 
+/**
+ * 大量件数の処理の進捗を cron ログに残す（Discord には送らない。進捗は対応不要でうるさいだけなため）。
+ */
 class ProgressNotifier
 {
     const NOTIFY_MIN_COUNT = 1000;
@@ -34,7 +37,7 @@ class ProgressNotifier
             return;
         }
 
-        AdminTool::sendDiscordNotify(
+        CronUtility::addCronLog(
             "{$processName} 開始: {$this->totalCount}件の処理を開始します"
         );
 
@@ -54,7 +57,7 @@ class ProgressNotifier
         // 最後の処理の場合
         if ($this->processedCount >= $this->totalCount) {
             $duration = $now->diff($this->startTime);
-            AdminTool::sendDiscordNotify(
+            CronUtility::addCronLog(
                 "{$processName} 完了: {$this->processedCount}/{$this->totalCount}件 (処理時間: {$duration->format('%H:%I:%S')})"
             );
             return;
@@ -62,7 +65,7 @@ class ProgressNotifier
 
         // 5分経過した場合
         if ($this->lastNotifyTime && $now->getTimestamp() - $this->lastNotifyTime->getTimestamp() >= $this->notifyIntervalSeconds) {
-            AdminTool::sendDiscordNotify(
+            CronUtility::addCronLog(
                 "{$processName} 進捗: {$this->processedCount}/{$this->totalCount}件"
             );
             $this->lastNotifyTime = $now;

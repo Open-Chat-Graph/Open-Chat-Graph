@@ -10,7 +10,7 @@ use App\Models\SQLite\SQLiteInsertImporter;
 use App\Models\SQLite\SQLiteStatistics;
 use App\Models\SQLite\SQLiteRankingPosition;
 use App\Models\SQLite\SQLiteOcgraphSqlapi;
-use App\Services\Admin\AdminTool;
+use App\Services\Cron\Utility\CronUtility;
 use PDO;
 use PDOStatement;
 
@@ -42,10 +42,10 @@ class OcreviewApiDataImporter
     protected PDO $sqliteRankingPositionPdo;
 
     /** Discord通知カウンター */
-    private int $discordNotificationCount = 0;
+    private int $progressLogCount = 0;
 
     /** Discord通知間隔（何件処理するごとに通知するか） */
-    private const DISCORD_NOTIFY_INTERVAL = 100;
+    private const PROGRESS_LOG_INTERVAL = 100;
 
     /** チャンクサイズ（MySQL一括処理） */
     private const CHUNK_SIZE = 2000;
@@ -492,11 +492,11 @@ class OcreviewApiDataImporter
      */
     private function log(string $message): void
     {
-        $this->discordNotificationCount++;
+        $this->progressLogCount++;
 
-        // 初回または100件ごとにDiscord通知を送信
-        if ($this->discordNotificationCount % self::DISCORD_NOTIFY_INTERVAL === 0) {
-            AdminTool::sendDiscordNotify($message);
+        // 100回に1回だけ cron ログへ残す（進捗は Discord に送らない。うるさいだけで対応不要なため）
+        if ($this->progressLogCount % self::PROGRESS_LOG_INTERVAL === 0) {
+            CronUtility::addCronLog($message);
         }
     }
 

@@ -16,13 +16,13 @@ CLI から GitHub の画像 CDN へ直接アップロードできず、人手の
 見た目を自分で確認したいときは headless Chrome で実環境（`.env` の `HTTPS_PORT`）を開いて撮ればよいが、
 それは自分の検証用であって PR に貼るものではない。
 
-## stg で確認をもらってから本番へ
+## stg で自分で検証してから本番へ（ユーザーに OK は聞かない）
 
 1. 作業ブランチ → **base=stg** で PR を出し、CI(test) が pass したらマージする
-2. stg の Deploy job が success になったら、**確認用 URL をユーザーに提示して OK をもらう**
+2. stg の Deploy job が success になったら、**自分で stg を検証する**（ユーザーに確認を求めて止まらない。画面が変わるなら完了報告に URL を添える）
    - 確認はハードリロードか `?v=<短縮SHA>` 付き URL で行う。stg の Deploy は Cloudflare パージ用の secrets（`STG_CLOUDFLARE_*`）が未設定だとパージをスキップし（ログに warning）、HTML の `Last-Modified` も毎時 cron まで変わらないため、古い HTML がエッジ/ブラウザに残り得る。必要なら oc-infra の手順で stg ゾーンを手動パージする
    （stg は Basic 認証あり。`SecretsConfig::$stagingBasicAuthUser` / `$stagingBasicAuthPassword`）
-3. OK が出たら stg→main の昇格 PR を作り、**test が success になってからマージ**する
+3. 検証が済んだら stg→main の昇格 PR を作り、**test が success になってからマージ**する
    （待たずにマージすると本番デプロイの CI ゲートが落ちる）
 4. 本番 Deploy job が success になるまで見届けてから「完了」と報告する
 
