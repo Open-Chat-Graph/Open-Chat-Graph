@@ -148,10 +148,14 @@ class SqliteStatisticsRepository implements StatisticsRepositoryInterface
 
         // 直近 200 日を母集団に、期間値・ピーク・単日最大伸びを 1 クエリで集約。
         // 単日最大伸びは daily member の前日差分 (LAG) で算出 (OHLC の close-open ではなく)。
+        // 直前の行が前日でないとき (記録が飛んでいる日) は day_diff を NULL にする。飛んだ区間の
+        // 差は複数日分の変化なので、「単日」の伸びとして数えると 1 日で急増したように見えてしまう。
         $query =
             "WITH o AS (
                 SELECT date, member,
-                       member - LAG(member) OVER (ORDER BY date ASC) AS day_diff
+                       CASE WHEN julianday(date) - julianday(LAG(date) OVER (ORDER BY date ASC)) = 1
+                            THEN member - LAG(member) OVER (ORDER BY date ASC)
+                       END AS day_diff
                   FROM statistics
                  WHERE open_chat_id = :open_chat_id
                    AND date >= date({$base}, '-200 days')
