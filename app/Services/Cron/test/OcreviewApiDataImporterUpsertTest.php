@@ -53,6 +53,9 @@ class TestableOcreviewApiDataImporter extends OcreviewApiDataImporter
  * 7. 大量データ・チャンク処理を検証（1000件以上）
  * 8. 最終更新日時の境界値を検証
  * 9. 既存レコードと新規レコードの混在を検証
+ * 10. 取り込み済みの最新時刻より古いスタンプで後から書かれた行も取りこぼさないこと（回帰）
+ * 11. updated_at を動かさない参加URL・参加方法の変更も追随すること（回帰）
+ * 12. 全列照合（resyncOpenChatMasterAllColumns）で updated_at が同じでも中身の違う行を揃えること
  *
  * 【実行コマンド】
  * docker compose exec app ./vendor/bin/phpunit app/Services/Cron/test/OcreviewApiDataImporterUpsertTest.php
@@ -698,5 +701,117 @@ class OcreviewApiDataImporterUpsertTest extends TestCase
             $this->assertEquals($expectedId, $results[$i]['openchat_id']);
             $this->assertEquals($expectedMemberCount, $results[$i]['current_member_count']);
         }
+    }
+
+    /**
+     * 照合テスト用: ソース（open_chat）に1行入れる
+     */
+    private function insertSourceRow(int $id, string $name, string $imgUrl, string $updatedAt, int $member = 100, string $url = 'https://line.me/ti/g2/a', string $description = 'desc'): void
+    {
+        $stmt = $this->mockSourcePdo->prepare(
+            "INSERT OR REPLACE INTO open_chat (id, emid, name, url, description, img_url, member, emblem, category, join_method_type, api_created_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1, 0, 1704067200, '2026-01-01 00:00:00', ?)"
+        );
+        $stmt->execute([$id, "emid{$id}", $name, $url, $description, $imgUrl, $member, $updatedAt]);
+    }
+
+    private function fetchTargetRow(int $id): array
+    {
+        $stmt = $this->mockTargetPdo->prepare("SELECT * FROM openchat_master WHERE openchat_id = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * 回帰テスト: 取り込み済みの最新時刻より古いスタンプで後から書かれた行を取りこぼさない
+     *
+     * 本番で起きた順序（2026-12 に約1.1万部屋がアーカイブで古いまま残っていた）:
+     * 1. 00:30 の毎時処理が新規部屋を実時刻（00:52:13）で登録し、取り込みが走る
+     *    → 旧実装では透かし MAX(last_updated_at) が 00:52:13 まで進む
+     * 2. その後に日次クローリングが既存部屋を更新するが、updated_at はクローラ起動時の cron 時刻（00:30:00）
+     *    → 旧実装の WHERE updated_at >= '00:52:13' に二度と引っかからず、名前・画像・説明が古いまま残った
+     */
+    public function testRowWrittenWithStampOlderThanImportedMaxIsSynced(): void
+    {
+        // 前日の状態: 部屋1 は 23:30 の日次で更新済み
+        $this->insertSourceRow(1, 'Old Name', 'old_img', '2026-12-04 23:30:00');
+        // 00:30 の毎時処理で新規登録された部屋2（新規登録は実時刻のスタンプ）
+        $this->insertSourceRow(2, 'New Room', 'new_room_img', '2026-12-05 00:52:13');
+
+        // 毎時処理の最後に取り込みが走る
+        $this->importer->importOpenChatMaster();
+        $this->assertSame(
+            '2026-12-05 00:52:13',
+            $this->mockTargetPdo->query("SELECT MAX(last_updated_at) FROM openchat_master")->fetchColumn()
+        );
+
+        // 取り込みの後で、日次クローリング（cron 時刻 00:30:00 のスタンプ）が部屋1を更新する
+        $this->insertSourceRow(1, 'New Name', 'new_img', '2026-12-05 00:30:00', description: 'new desc');
+
+        // 次の取り込み
+        $this->importer->importOpenChatMaster();
+
+        $row = $this->fetchTargetRow(1);
+        $this->assertSame('New Name', $row['display_name']);
+        $this->assertSame('new_img', $row['profile_image_url']);
+        $this->assertSame('new desc', $row['description']);
+        $this->assertSame('2026-12-05 00:30:00', $row['last_updated_at']);
+    }
+
+    /**
+     * 回帰テスト: updated_at を動かさない参加URL（UpdateOpenChatRepository::updateUrl）・参加方法の変更も追随する
+     */
+    public function testUrlAndJoinMethodChangeWithoutUpdatedAtIsSynced(): void
+    {
+        $this->insertSourceRow(1, 'Room', 'img', '2026-12-01 00:30:00', url: 'https://line.me/ti/g2/old');
+        // 他の部屋の更新で、取り込み済みの最新時刻は部屋1より新しい
+        $this->insertSourceRow(2, 'Other Room', 'img2', '2026-12-05 00:52:13');
+        $this->importer->importOpenChatMaster();
+
+        // 参加URLの一括取得は url だけを書き換え、updated_at はそのまま（参加方法も同様にずれていた）
+        $this->mockSourcePdo->exec("UPDATE open_chat SET url = 'https://line.me/ti/g2/new', join_method_type = 1 WHERE id = 1");
+        $this->importer->importOpenChatMaster();
+
+        $row = $this->fetchTargetRow(1);
+        $this->assertSame('https://line.me/ti/g2/new', $row['invitation_url']);
+        $this->assertSame('参加承認制', $row['join_method']);
+        $this->assertSame('2026-12-01 00:30:00', $row['last_updated_at']);
+    }
+
+    /**
+     * 全列照合: updated_at は同じだが中身が違う行を、管理画面からの一括照合で揃える
+     *
+     * 毎時の照合は照合キー列だけを比べ、メンバー数だけの差は current_member_count だけを更新する
+     * （説明文などは触らない）。中身の違いは resyncOpenChatMasterAllColumns() で全列を突き合わせて直す。
+     */
+    public function testResyncAllColumnsFixesContentDiffWithSameUpdatedAt(): void
+    {
+        $this->insertSourceRow(1, 'Room 1', 'img1', '2026-12-01 00:30:00', member: 100);
+        $this->insertSourceRow(2, 'Room 2', 'img2', '2026-12-01 00:30:00', member: 200);
+        $this->importer->importOpenChatMaster();
+
+        // アーカイブ側だけ中身が古い（updated_at は同じ）状態を作る
+        $this->mockTargetPdo->exec("UPDATE openchat_master SET display_name = 'Stale', profile_image_url = 'stale_img', description = 'stale' WHERE openchat_id = 1");
+        // 部屋2はメンバー数だけ変わる
+        $this->mockSourcePdo->exec("UPDATE open_chat SET member = 250 WHERE id = 2");
+
+        // 毎時の照合: メンバー数だけ追随し、照合キー列が同じ部屋1の中身は触らない
+        $this->importer->importOpenChatMaster();
+        $this->assertSame(250, (int)$this->fetchTargetRow(2)['current_member_count']);
+        $this->assertSame('Stale', $this->fetchTargetRow(1)['display_name']);
+
+        // 全列照合で揃う
+        $synced = $this->importer->resyncOpenChatMasterAllColumns();
+        $this->assertSame(1, $synced);
+
+        $row = $this->fetchTargetRow(1);
+        $this->assertSame('Room 1', $row['display_name']);
+        $this->assertSame('img1', $row['profile_image_url']);
+        $this->assertSame('desc', $row['description']);
+
+        // 差分が無ければ何もしない（冪等）
+        $this->assertSame(0, $this->importer->resyncOpenChatMasterAllColumns());
+        $this->importer->importOpenChatMaster();
+        $this->assertSame(0, $this->importer->resyncOpenChatMasterAllColumns());
     }
 }
