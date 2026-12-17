@@ -15,42 +15,64 @@ on:
           - staging
 
 jobs:
-  deploy:
-    # PRがマージされた場合、または手動実行時に実行
+  check:
     if: |
       (github.event_name == 'workflow_dispatch') ||
       (github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
+    outputs:
+      should_deploy: ${{ steps.gate.outputs.should_deploy }}
+    steps:
+      - name: Evaluate deploy gate and CI status
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          TITLE: ${{ github.event.pull_request.title }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CLEAN_TITLE="${TITLE#\[STG\] }"
+          CLEAN_TITLE="${CLEAN_TITLE#\[PROD\] }"
+          if echo "$LABELS" | grep -q "skip-deploy" || [[ "$CLEAN_TITLE" == skip-deploy* ]]; then
+            echo "Skipping deploy (skip-deploy specified)."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          NON_RUNTIME_RE='^(\.agents/|\.claude/|\.codex/|\.devcontainer/|\.vscode/|\.github/workflows/|\.github/cloudflare-ips\.txt$|docker/|docker-compose.*\.yml$|Makefile$|scripts/|test-cron\.sh$|phpstan|eslint\.config\.js$|\.prettierrc$|\.editorconfig$|\.gitignore$|\.gitattributes$|.*\.md$)'
+          FILES=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUM}/files" --paginate --jq '.[].filename' 2>/dev/null || true)
+          if [ -n "$FILES" ] && [ -z "$(printf '%s\n' "$FILES" | grep -vE "$NON_RUNTIME_RE" || true)" ]; then
+            echo "No runtime files changed in PR #${PR_NUM}; skipping server deploy and Cloudflare cache purge."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! echo "$LABELS" | grep -q "skip-ci" && [[ "$CLEAN_TITLE" != skip-ci* ]]; then
+            echo "Checking CI Test status for PR #${PR_NUM}..."
+            CI_STATUS=$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs" \
+              --jq '.check_runs[] | select(.name == "test") | .conclusion' | head -1)
+            echo "CI Test status: $CI_STATUS"
+            if [ "$CI_STATUS" != "success" ] && [ "$CI_STATUS" != "skipped" ]; then
+              echo "::error::CI Test has not passed (status: $CI_STATUS). Aborting deployment."
+              exit 1
+            fi
+          fi
+
+          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.should_deploy == 'true'
+    runs-on: ubuntu-latest
     env:
       IS_STG: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'stg') || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging') }}
     steps:
-      # PRマージ時はCIテストが成功しているか確認（skip-ci時はスキップ）
-      - name: Check CI status
-        if: |
-          github.event_name == 'pull_request' &&
-          !contains(github.event.pull_request.labels.*.name, 'skip-ci') &&
-          !startsWith(github.event.pull_request.title, 'skip-ci')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "Checking CI Test status for PR #${{ github.event.pull_request.number }}..."
-
-          # PRのhead SHA を取得
-          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-
-          # CI Test ワークフローの結果を確認
-          CI_STATUS=$(gh api repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs \
-            --jq '.check_runs[] | select(.name == "test") | .conclusion' | head -1)
-
-          echo "CI Test status: $CI_STATUS"
-
-          if [ "$CI_STATUS" != "success" ] && [ "$CI_STATUS" != "skipped" ]; then
-            echo "::error::CI Test has not passed (status: $CI_STATUS). Aborting deployment."
-            exit 1
-          fi
-
-          echo "CI Test passed. Proceeding with deployment."
-
       - name: Checkout repository
         uses: actions/checkout@v4
 

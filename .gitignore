@@ -82,9 +82,12 @@ frontend/*/dist/
 test-logs/
 .playwright-mcp
 
-# Claude Code（プロジェクトスキル .claude/skills/ だけはコミットする）
+# AI エージェント設定（正本 .agents/skills/ と互換リンク .claude/skills/ だけコミットする）
+.agents/*
+!.agents/skills/
 .claude/*
 !.claude/skills/
+.codex/
 
 # 例外: .gitkeepは含める
 !*.gitkeep

@@ -1,0 +1,4 @@
+interface:
+  display_name: "dev-env"
+  short_description: "Open-Chat-Graph の環境モード・.env ポート確認・ローカル検証・CI/CD 実仕様"
+  default_prompt: "dev-env スキルに従い、.env とデータ保護状態を確認したうえで環境操作・検証を完遂してください。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "coding-guide"
+  short_description: "Open-Chat-Graph のアーキテクチャ契約・実装仕様・検証受け入れ基準"
+  default_prompt: "coding-guide スキルに従い、アーキテクチャ契約と対になる成果物・受け入れ基準検証まで自律完遂してください。"

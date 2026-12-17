@@ -1,0 +1,4 @@
+interface:
+  display_name: "pr-guide"
+  short_description: "Open-Chat-Graph の変更区分別リリース・skip制御・PR規約・環境署名"
+  default_prompt: "pr-guide スキルに従い、変更区分に最適な最短経路でコミット・マージ・リリース検証まで完遂してください。"

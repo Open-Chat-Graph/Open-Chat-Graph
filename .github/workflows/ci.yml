@@ -20,20 +20,31 @@ jobs:
       INSTALL_XDEBUG: false
 
     steps:
-      # skip-ci判定
+      # skip-ci判定（明示指定・stg昇格PR・非ランタイム変更のみのPRを自動スキップ）
       - name: Check skip-ci
         id: skip
         # PR タイトル等は run: に直接展開せず env 経由で渡す（タイトルに引用符やシェル記法が含まれても
         # スクリプトとして解釈されない。フォーク PR のタイトルは第三者が自由に書けるため）
         env:
+          GH_TOKEN: ${{ github.token }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           TITLE: ${{ github.event.pull_request.title }}
           HEAD: ${{ github.event.pull_request.head.ref }}
+          PR_NUM: ${{ github.event.pull_request.number }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            if echo "$LABELS" | grep -q "skip-ci" || [[ "$TITLE" == skip-ci* ]] || [ "$HEAD" = "stg" ]; then
+            CLEAN_TITLE="${TITLE#\[STG\] }"
+            CLEAN_TITLE="${CLEAN_TITLE#\[PROD\] }"
+            if echo "$LABELS" | grep -q "skip-ci" || [[ "$CLEAN_TITLE" == skip-ci* ]] || [ "$HEAD" = "stg" ]; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "CI skipped"
+              echo "CI skipped (label/title/stg)"
+              exit 0
+            fi
+            NON_CI_RE='^(\.agents/|\.claude/|\.codex/|\.devcontainer/|\.vscode/|\.github/workflows/(deploy|pr-title-prefix|x-post|cf-ip-watch)\.yml$|\.github/cloudflare-ips\.txt$|\.gitignore$|\.gitattributes$|\.editorconfig$|\.prettierrc$|.*\.md$)'
+            FILES=$(gh api "repos/${{ github.repository }}/pulls/${PR_NUM}/files" --paginate --jq '.[].filename' 2>/dev/null || true)
+            if [ -n "$FILES" ] && [ -z "$(printf '%s\n' "$FILES" | grep -vE "$NON_CI_RE" || true)" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "CI skipped (no runtime/CI-relevant files changed)"
               exit 0
             fi
           fi
