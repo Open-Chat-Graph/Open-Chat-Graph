@@ -116,16 +116,48 @@ class GoogleAdsense
             ? 'if (window.' . AdOptOutGuard::flagVar() . ') return;'
             : '';
 
-        // 遅延読み込み(IntersectionObserver)はしない。広告ブロック検出(ad_guard)
-        // （window load 時の未処理チェック・10秒間の1px潰し監視）は「広告がページ表示時に
-        // 読み込まれている」前提のため、遅延させると検出が成立しなくなる
+        // ad_guard が有効な場合はページ表示時の即時ロードが必要だが、無効時（標準運用）は
+        // IntersectionObserver（rootMargin 350px）で画面接近時に先行ロードする。
+        // これによりスクロール到達しない下部枠の無駄な未視認インプレッションを防ぎ、
+        // Active View 視認率と広告単価（Smart Pricing 評価）を維持しつつ初期描画も軽量化する。
+        if (GoogleAdsenseConfig::$enableAdBlockGuard) {
+            echo <<<EOT
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    {$optOut}
+                    document.querySelectorAll('ins.manual').forEach(function() {
+                        (adsbygoogle = window.adsbygoogle || []).push({});
+                    });
+                });
+            </script>
+            EOT;
+            return;
+        }
+
         echo <<<EOT
         <script>
             document.addEventListener('DOMContentLoaded', function() {
                 {$optOut}
-                document.querySelectorAll('ins.manual').forEach(function() {
-                    (adsbygoogle = window.adsbygoogle || []).push({});
-                });
+                var slots = document.querySelectorAll('ins.manual');
+                if (!slots.length) return;
+                var pushSlot = function(el) {
+                    if (el.dataset.ocAdLoaded) return;
+                    el.dataset.ocAdLoaded = '1';
+                    try { (adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+                };
+                if (!('IntersectionObserver' in window)) {
+                    slots.forEach(pushSlot);
+                    return;
+                }
+                var io = new IntersectionObserver(function(entries) {
+                    entries.forEach(function(entry) {
+                        if (entry.isIntersecting) {
+                            io.unobserve(entry.target);
+                            pushSlot(entry.target);
+                        }
+                    });
+                }, { rootMargin: '350px 0px' });
+                slots.forEach(function(el) { io.observe(el); });
             });
         </script>
         EOT;

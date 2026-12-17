@@ -94,14 +94,22 @@ viewComponent('head', compact('_css', '_schema', 'canonical') + ['_meta' => $_me
             </header>
             <?php $listArray = $recommend->getList(false, AppConfig::LIST_LIMIT_RECOMMEND) ?>
 
-            <?php // 5件ごとに固定高さの枠。currentCount でチャンクをまたいだ連番を継続し、メダルは先頭チャンクだけ。
-                  // 広告オフ／5件以下では従来どおり一本のリスト。 ?>
-            <?php $_adSlots = ['recommendTopWide', 'recommendTopWide2', 'recommendThirdWide', 'recommendSeparatorWide', 'recommendListBottomWide']; ?>
+            <?php // 中間ディスプレイ広告: 5件ごとの細切れバナー(5枠・CTR 0.01%)をやめ、
+                  // 上位5件直後(高視認) と 15件目直後(中間区切り) の最大2枠に集約しレスポンシブ auto で出す。 ?>
             <?php if ($enableAdsense && count($listArray) > 5) : ?>
-              <?php foreach (array_chunk($listArray, 5) as $_i => $_chunk) : ?>
-                <?php viewComponent('open_chat_list_recommend', ['recommend' => $recommend, 'listArray' => $_chunk, 'showListMedal' => $_i === 0, 'currentCount' => $_i * 5, 'showApiCreatedAt' => true]) ?>
-                <?php if (($_i + 1) * 5 < count($listArray) && isset($_adSlots[$_i])) : ?>
-                  <?php GAd::output($_adSlots[$_i]) ?>
+              <?php
+                $_segments = [
+                  ['items' => array_slice($listArray, 0, 5),  'offset' => 0,  'medal' => true,  'adAfter' => 'recommendTopWide'],
+                  ['items' => array_slice($listArray, 5, 10), 'offset' => 5,  'medal' => false, 'adAfter' => count($listArray) > 15 ? 'recommendTopWide2' : null],
+                  ['items' => array_slice($listArray, 15),    'offset' => 15, 'medal' => false, 'adAfter' => null],
+                ];
+              ?>
+              <?php foreach ($_segments as $_seg) : ?>
+                <?php if (!empty($_seg['items'])) : ?>
+                  <?php viewComponent('open_chat_list_recommend', ['recommend' => $recommend, 'listArray' => $_seg['items'], 'showListMedal' => $_seg['medal'], 'currentCount' => $_seg['offset'], 'showApiCreatedAt' => true]) ?>
+                  <?php if ($_seg['adAfter'] !== null) : ?>
+                    <?php GAd::output($_seg['adAfter'], false) ?>
+                  <?php endif ?>
                 <?php endif ?>
               <?php endforeach ?>
             <?php else : ?>
