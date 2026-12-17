@@ -103,7 +103,7 @@ class JsonRecommendUpdaterTags implements RecommendUpdaterTagsInterface
     private function entryToTagDef(array $entry): string|array
     {
         $tag = (string)($entry['tag'] ?? '');
-        if (isset($entry['keywords']) && is_array($entry['keywords'])) {
+        if (!empty($entry['keywords']) && is_array($entry['keywords'])) {
             return [$tag, array_values(array_map('strval', $entry['keywords']))];
         }
         return $tag;
@@ -149,7 +149,7 @@ class JsonRecommendUpdaterTags implements RecommendUpdaterTagsInterface
                 ? ($entry['nameKeywords'] ?? $entry['keywords'] ?? null)
                 : ($entry['keywords'] ?? null);
 
-            if (is_array($kw)) {
+            if (!empty($kw) && is_array($kw)) {
                 $result[] = [$tag, array_values(array_map('strval', $kw))];
             } else {
                 $result[] = $tag;

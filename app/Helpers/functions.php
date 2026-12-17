@@ -159,11 +159,17 @@ function getQueryString(string $separater = '?'): string
 
 function cache()
 {
+    if (PHP_SAPI === 'cli' || headers_sent()) {
+        return;
+    }
     header('Cache-Control: private');
 }
 
 function noStore()
 {
+    if (PHP_SAPI === 'cli' || headers_sent()) {
+        return;
+    }
     header('Cache-Control: no-store, no-cache, must-revalidate');
 }
 
