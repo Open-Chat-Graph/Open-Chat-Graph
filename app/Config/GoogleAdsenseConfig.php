@@ -14,11 +14,11 @@ class GoogleAdsenseConfig
      * false にすると各 View の GoogleAdsense::output() / loadAdsTag() はクラス側の冒頭ガードで
      * 何も出力しなくなる（呼び出しは残る）。ads.txt はアカウント維持のため常に出力する。
      *
-     * 現在の枠（ヘッダーには置かない）:
-     *   - トップ: 1時間ランキング直後・最近のコメント直後・メンバー数ランキング直後の3枠（オファーウォールは出さない）
-     *   - 部屋 /oc/{id}: グラフ直後 と 関連ルーム直後（コメント欄の前）の2枠
+     * 現在の枠（アンカー・全画面広告は不使用、ヘッダー/フッター直前には置かずコンテンツ中間に集約）:
+     *   - トップ: 1時間ランキングと24時間ランキングの間の1枠（オファーウォール抑止、下部0クリック2枠は撤去）
+     *   - 部屋 /oc/{id}: グラフ直後の1枠 ＋ 日本語版のみ関連ルーム直後（コメント欄の前）の1枠
      *   - 参加 /oc/{id}/jump: 説明文と禁止事項の間 と 禁止事項と入室ボタンの間 の2枠
-     *   - おすすめ /recommend/{tag}: 5件ごとに固定高さの枠（最後のチャンクの後には置かない）
+     *   - おすすめ /recommend/{tag}: 上位5件直後 と 15件目直後 の最大2枠（レスポンシブ auto）
      */
     static bool $enableAds = true;
 
@@ -122,10 +122,10 @@ class GoogleAdsenseConfig
         'recommendTopHorizontal' => ['slotId' => '5472515659', 'cssClass' => 'horizontal-ads'],
         // おすすめ-third-rectangle
         'recommendThirdRectangle' => ['slotId' => '3035874831', 'cssClass' => 'rectangle3-ads'],
-        // おすすめトップ-横長
-        'recommendTopWide' => ['slotId' => '9253567316', 'cssClass' => 'rectangle2-ads'],
-        // おすすめトップ2-横長
-        'recommendTopWide2' => ['slotId' => '1796098364', 'cssClass' => 'rectangle2-ads'],
+        // おすすめトップ-横長（16:9 固定 rectangle2 では 300x250 等が配信除外され CTR 0.01% に落ちていたためレスポンシブ auto 化）
+        'recommendTopWide' => ['slotId' => '9253567316', 'cssClass' => null],
+        // おすすめトップ2-横長（15件目直後の中間枠・レスポンシブ auto）
+        'recommendTopWide2' => ['slotId' => '1796098364', 'cssClass' => null],
         // おすすめ-third-横長
         'recommendThirdWide' => ['slotId' => '4136934018', 'cssClass' => 'rectangle2-ads'],
         // おすすめセパレーター-横長

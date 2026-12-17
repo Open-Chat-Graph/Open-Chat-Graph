@@ -225,14 +225,13 @@ viewComponent('oc_head', compact('_css', '_meta', '_schema') + ['dataOverlays' =
     <?php // 関連ルーム(類似サイズ/おすすめ)は recommend 静的キャッシュ(.dat)から都度組み立て（MySQL不使用） ?>
     <?php viewComponent('oc_recommend_aside', ['similarSize' => $_similarSize, 'recommend' => $_recommend, 'oc' => $oc]) ?>
 
-    <?php if ($enableAdsense): ?>
-      <?php // 2枠目: 関連ルーム直後・コメント欄の前。以前コメント下（死に枠）にあった ocTopHorizontal をここへ移す ?>
-      <?php GAd::output('ocTopHorizontal', false) ?>
-    <?php endif ?>
-
-
-    <?php if (MimimalCmsConfig::$urlRoot === ''): // TODO:日本以外ではコメントが無効
+    <?php if (MimimalCmsConfig::$urlRoot === ''): // TODO:日本以外ではコメントが無効（コメント欄が無い tw/th ではフッター直前の死に枠になるため2枠目も出さない）
     ?>
+      <?php if ($enableAdsense): ?>
+        <?php // 2枠目: 関連ルーム直後・コメント欄の前（中間セパレータ） ?>
+        <?php GAd::output('ocTopHorizontal', false) ?>
+      <?php endif ?>
+
       <section class="comment-section" style="padding-top: var(--sp-section-gap); padding-bottom: 12px;" id="comment-section">
         <div style="display: flex; flex-direction: row; align-items: center; gap: 6px; margin-bottom: -2px;">
           <img class="openchat-item-title-img" aria-hidden="true" alt="<?php echo $oc['name'] ?>" src="<?php echo imgPreviewUrl($oc['img_url']) ?>">

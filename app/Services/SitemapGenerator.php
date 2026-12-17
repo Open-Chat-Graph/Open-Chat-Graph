@@ -93,12 +93,13 @@ class SitemapGenerator
 
         if (MimimalCmsConfig::$urlRoot === '') {
             $sitemap->addItem($this->currentUrl . 'oc');
+            $sitemap->addItem($this->currentUrl . 'labs');
+            $sitemap->addItem($this->currentUrl . 'labs/all-room-stats', lastmod: $datetime);
+            $sitemap->addItem($this->currentUrl . 'labs/publication-analytics', lastmod: $datetime);
         }
 
         $sitemap->addItem($this->currentUrl . 'policy');
         $sitemap->addItem($this->currentUrl . 'ranking', lastmod: $datetime);
-        $sitemap->addItem($this->currentUrl . 'ranking?keyword=' . urlencode('badge:' . AppConfig::OFFICIAL_EMBLEMS[MimimalCmsConfig::$urlRoot][1]), lastmod: $datetime);
-        $sitemap->addItem($this->currentUrl . 'ranking?keyword=' . urlencode('badge:' . AppConfig::OFFICIAL_EMBLEMS[MimimalCmsConfig::$urlRoot][2]), lastmod: $datetime);
 
         foreach (AppConfig::OPEN_CHAT_CATEGORY[MimimalCmsConfig::$urlRoot] as $category) {
             $category && $sitemap->addItem($this->currentUrl . 'ranking/' . $category, lastmod: $datetime);
@@ -106,10 +107,6 @@ class SitemapGenerator
 
         foreach ($this->recommendUpdater->getAllTagNames() as $tag) {
             $sitemap->addItem($this->currentUrl . 'recommend/' . urlencode($tag), lastmod: $datetime);
-        }
-
-        foreach ($this->recommendUpdater->getAllTagNames() as $tag) {
-            $sitemap->addItem($this->currentUrl . 'ranking?keyword=' . urlencode('tag:' . $tag), lastmod: $datetime);
         }
 
         return $this->saveXml($sitemap, $langCode);

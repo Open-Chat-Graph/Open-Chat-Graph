@@ -98,7 +98,7 @@ viewComponent('head', compact('_css', '_meta', '_schema')) ?>
         </div>
 
         <?php viewComponent('top_ranking_comment_list_hour', compact('dto')) ?>
-        <?php // 1枠目: 1時間ランキングと24時間ランキングの間（ヘッダーには置かない）。トップは計3枠。 ?>
+        <?php // 中間ディスプレイ枠: 1時間ランキングと24時間ランキングの間（下部2枠は視認率8〜10%・0クリックのため撤去し中間1枠に集約） ?>
         <?php \App\Views\Ads\GoogleAdsense::output('siteSeparatorResponsive', false) ?>
         <?php viewComponent('top_ranking_comment_list_hour24', compact('dto')) ?>
 
@@ -106,15 +106,9 @@ viewComponent('head', compact('_css', '_meta', '_schema')) ?>
             <?php viewComponent('top_ranking_recent_comments') ?>
         <?php endif ?>
 
-        <?php // 2枠目: 最近のコメントの直後・週間ランキングの前（固定サイズ rectangle） ?>
-        <?php \App\Views\Ads\GoogleAdsense::output('siteSeparatorRectangle') ?>
-
         <?php viewComponent('top_ranking_comment_list_week', compact('dto')) ?>
 
         <?php viewComponent('top_ranking_comment_list_member', compact('dto')) ?>
-
-        <?php // 3枠目: メンバー数ランキングの直後・公式おすすめの前（固定高さ rectangle2） ?>
-        <?php \App\Views\Ads\GoogleAdsense::output('siteBottomWide') ?>
 
         <?php viewComponent('recommend_list2', ['recommend' => $officialDto, 'id' => 0]) ?>
         <?php viewComponent('recommend_list2', ['recommend' => $officialDto2, 'id' => 0]) ?>
