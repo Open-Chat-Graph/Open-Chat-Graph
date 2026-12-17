@@ -586,7 +586,7 @@ class OcNarrativeService
 
         $currFmt = number_format($curr);
 
-        $head = sprintfT('%s の統計・メンバー数推移。', $this->truncate($name, 30));
+        $head = sprintfT('LINEオープンチャット「%s」の人数推移・紹介。', $this->truncate($name, 28));
 
         $stat = sprintfT('現在 %s 人', $currFmt);
         if ($pct30 !== null && $diff30 !== null) {
@@ -600,7 +600,7 @@ class OcNarrativeService
         $desc = '';
         $rawDesc = trim(preg_replace('/\s+/u', ' ', (string)($oc['description'] ?? '')) ?? '');
         if ($rawDesc !== '') {
-            $desc = $this->truncate($rawDesc, 50);
+            $desc = $this->truncate($rawDesc, 85);
         }
 
         $combined = $head . $stat . $cat . $desc;

@@ -33,6 +33,28 @@ class RecommendOpenChatPageController
      * @param array<string,string> $redirects
      * @return string|null 転送先タグ。該当なしは null。
      */
+    /**
+     * モバイル検索結果（先頭28文字前後）で「タグ名・LINEオープンチャット・対象部屋数」が途切れず伝わるタイトルを生成する。
+     */
+    private static function buildRecommendHeadline(string $tag, int $totalRooms): string
+    {
+        if (MimimalCmsConfig::$urlRoot === '/tw') {
+            $badge = $totalRooms > 0 ? ('（' . number_format($totalRooms) . '群）') : '';
+            return "「{$tag}」LINE社群熱門排行榜{$badge}";
+        }
+
+        if (MimimalCmsConfig::$urlRoot === '/th') {
+            $badge = $totalRooms > 0 ? (' (' . number_format($totalRooms) . ' ห้อง)') : '';
+            return "LINE OpenChat \"{$tag}\" อันดับห้องยอดนิยม{$badge}";
+        }
+
+        $badge = $totalRooms > 0 ? ('（' . number_format($totalRooms) . '室）') : '';
+        if (mb_strlen($tag) >= 12) {
+            return "{$tag}のLINEオプチャ人気ランキング{$badge}";
+        }
+        return "「{$tag}」のLINEオープンチャット人気ランキング{$badge}";
+    }
+
     private static function lookupRedirect(array $redirects, string $tag): ?string
     {
         if (isset($redirects[$tag]))
@@ -133,9 +155,10 @@ class RecommendOpenChatPageController
                 $topPageDto,
                 $relatedTagsForTag,
             );
+        $totalTagRooms = (int)($_dto->tagRecordCounts[$tag] ?? ($recommend ? $recommend->getCount() : 0));
         if (!$recommend || !$recommend->getCount()) {
             $_schema = '';
-            $_meta->setTitle(sprintfT('「%s」のオープンチャット｜人気・活発な部屋ランキング', $tag));
+            $_meta->setTitle(self::buildRecommendHeadline($tag, $totalTagRooms));
             noStore();
             // topPageDto は ThemeDiscoveryService への入力のみで recommend_content では未使用のため
             // view へは渡さない (ビューの再帰エスケープの無駄を避ける)
@@ -158,7 +181,7 @@ class RecommendOpenChatPageController
         $hourlyUpdatedAt = new \DateTime($recommend->hourlyUpdatedAt);
 
         $count = min($recommend->getCount(), AppConfig::LIST_LIMIT_RECOMMEND);
-        $headline = sprintfT('「%s」のオープンチャット｜人気・活発な部屋ランキング', $tag);
+        $headline = self::buildRecommendHeadline($tag, $totalTagRooms);
         $_meta->setTitle($headline);
         // og:image は動的カード（/recommend/{tag}/card）、thumbnail(検索用)は 1:1 の動的サムネ
         // （/recommend/{tag}/thumb）。以前はどちらも部屋アイコンの LINE CDN 直リンクで、
