@@ -298,25 +298,30 @@ class AdminRecommendTagController
      */
     private function collectLiveLabels(array $decoded): array
     {
+        $normalize = static function (string $tag): string {
+            $name = mb_strstr($tag, '_OR_', true) ?: $tag;
+            $name = str_replace('_AND_', ' ', $name);
+            return str_replace('utfbin_', '', $name);
+        };
         $labels = [];
         foreach (self::KEYWORD_GROUP_KEYS as $key) {
             foreach ((array)($decoded[$key] ?? []) as $entry) {
                 if (is_array($entry) && isset($entry['tag']) && is_string($entry['tag'])) {
-                    $labels[$entry['tag']] = true;
+                    $labels[$normalize($entry['tag'])] = true;
                 }
             }
         }
         foreach ((array)($decoded['beforeCategory'] ?? []) as $entries) {
             foreach ((array)$entries as $entry) {
                 if (is_array($entry) && isset($entry['tag']) && is_string($entry['tag'])) {
-                    $labels[$entry['tag']] = true;
+                    $labels[$normalize($entry['tag'])] = true;
                 }
             }
         }
         foreach ((array)($decoded['subCategoriesTag'] ?? []) as $entries) {
             foreach ((array)$entries as $entry) {
                 if (is_array($entry) && isset($entry['tag']) && is_string($entry['tag'])) {
-                    $labels[$entry['tag']] = true;
+                    $labels[$normalize($entry['tag'])] = true;
                 }
             }
         }

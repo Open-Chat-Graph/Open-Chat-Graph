@@ -235,7 +235,8 @@ class RecommendRankingRepository
                         LEFT JOIN statistics_ranking_hour24 AS d ON d.open_chat_id = oc.id
                         LEFT JOIN statistics_ranking_hour AS d2 ON d2.open_chat_id = oc.id
                     WHERE
-                        d.open_chat_id IS NOT NULL OR d2.open_chat_id IS NOT NULL
+                        r.tag <> ''
+                        AND (d.open_chat_id IS NOT NULL OR d2.open_chat_id IS NOT NULL)
                     GROUP BY
                         r.tag,
                         oc.category
@@ -259,7 +260,8 @@ class RecommendRankingRepository
                                 LEFT JOIN statistics_ranking_hour24 AS d ON d.open_chat_id = oc.id
                                 LEFT JOIN statistics_ranking_hour AS d2 ON d2.open_chat_id = oc.id
                             WHERE
-                                d.open_chat_id IS NOT NULL OR d2.open_chat_id IS NOT NULL
+                                r.tag <> ''
+                                AND (d.open_chat_id IS NOT NULL OR d2.open_chat_id IS NOT NULL)
                             GROUP BY
                                 r.tag,
                                 oc.category
@@ -293,14 +295,16 @@ class RecommendRankingRepository
     function getRecommendTagRecordCountAllRoom()
     {
         $query =
-            'SELECT
+            "SELECT
                 r.tag,
                 COUNT(*) AS record_count
             FROM
                 open_chat AS oc
                 JOIN recommend AS r ON r.id = oc.id
+            WHERE
+                r.tag <> ''
             GROUP BY
-                r.tag';
+                r.tag";
 
         return DB::fetchAll($query);
     }
@@ -313,15 +317,17 @@ class RecommendRankingRepository
     function getRelatedTagPairs(): array
     {
         $query =
-            'SELECT a.tag, b.tag AS related, COUNT(*) AS cnt
+            "SELECT a.tag, b.tag AS related, COUNT(*) AS cnt
             FROM recommend AS a
                 JOIN oc_tag AS b ON b.id = a.id AND b.tag <> a.tag
+            WHERE a.tag <> '' AND b.tag <> ''
             GROUP BY a.tag, b.tag
             UNION ALL
             SELECT a.tag, b.tag AS related, COUNT(*) AS cnt
             FROM recommend AS a
                 JOIN oc_tag2 AS b ON b.id = a.id AND b.tag <> a.tag
-            GROUP BY a.tag, b.tag';
+            WHERE a.tag <> '' AND b.tag <> ''
+            GROUP BY a.tag, b.tag";
 
         return DB::fetchAll($query);
     }

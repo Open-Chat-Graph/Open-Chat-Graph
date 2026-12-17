@@ -116,7 +116,9 @@ class RecommendOpenChatPageController
 
         $count = 0;
 
-        if (MimimalCmsConfig::$urlRoot === '') {
+        if (is_string($tagDescription) && $tagDescription !== '') {
+            $pageDesc = $tagDescription;
+        } elseif (MimimalCmsConfig::$urlRoot === '') {
             $pageDesc =
                 "「{$tag}」のLINEオープンチャット(オプチャ)を、いま活発に伸びている部屋順に一覧化。メンバー数の増減を1時間ごとに集計してランキング化しているので、今まさに参加者が増えている部屋・新しく募集中の部屋がひと目で分かります。新着ルームも随時追加。";
         } elseif (MimimalCmsConfig::$urlRoot === '/tw') {
