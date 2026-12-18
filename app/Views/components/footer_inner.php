@@ -4,21 +4,30 @@
     <nav class="footer-link-box-outer">
         <?php // フッターの定型文をGoogle検索スニペットに出さない。data-nosnippetはnavに付けられない(div/section/spanのみ)ためdivで包む ?>
         <div data-nosnippet>
+        <?php if (\Shared\MimimalCmsConfig::$urlRoot === ''): ?>
+        <div class="footer-tools-row">
+            <a class="footer-tool-chip unset" href="<?php echo url('labs') ?>">
+                <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M209-120q-42 0-70.5-28.5T110-217q0-14 3-25.5t9-21.5l228-341q10-14 15-31t5-34v-110h-20q-13 0-21.5-8.5T320-810q0-13 8.5-21.5T350-840h260q13 0 21.5 8.5T640-810q0 13-8.5 21.5T610-780h-20v110q0 17 5 34t15 31l227 341q6 9 9.5 20.5T850-217q0 41-28 69t-69 28H209Z"/></svg>
+                <span><b>分析Labs</b><small>全体統計・掲載分析</small></span>
+            </a>
+            <a class="footer-tool-chip unset" href="<?php echo url('mcp') ?>">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2zm7 11l1 3.2 3.2 1-3.2 1-1 3.2-1-3.2-3.2-1 3.2-1 1-3.2z"/></svg>
+                <span><b>AI連携 (MCP)</b><small>Claude・ChatGPT</small></span>
+            </a>
+        </div>
+        <?php endif ?>
         <section class="unset footer-link-box" style="padding: 0 1rem;">
             <ul class="footer-link-inner">
                 <li><a class="unset" href="<?php echo url('') ?>"><?php echo t('トップ') ?></a></li>
-                <li><a class="unset" href="<?php echo url('policy/privacy') ?>"><?php echo t('プライバシーポリシー') ?></a></li>
-                    <?php if (\Shared\MimimalCmsConfig::$urlRoot === ''): ?>
-                <li><a class="unset" href="<?php echo url('policy/term') ?>">利用規約</a></li>
-                <?php endif ?>
+                <li><a class="unset" href="<?php echo url('policy') ?>"><?php echo t('オプチャグラフとは？') ?></a></li>
                 <?php // 運営者の X。全言語に出す（ラベルは日本語版だけ「運営者」を付け、他言語は ID のみで翻訳不要にする） ?>
                 <li><a class="unset footer-x-link" href="https://x.com/pika_0203" target="_blank" rel="noopener"><svg class="footer-x-icon" viewBox="0 0 240 240" aria-hidden="true"><path d="M88.2 60.66L169.46 178.81H151.42L70.16 60.66H88.2ZM92.93 51.66H53.04L146.68 187.81H186.57L92.93 51.66Z"/><path d="M132.54 109.25L182.24 51.66H170.99L127.55 101.99L132.54 109.25Z"/><path d="M105.36 127.72L53.04 188.34H64.3L110.35 134.98L105.36 127.72Z"/></svg><?php echo \Shared\MimimalCmsConfig::$urlRoot === '' ? '運営者 ' : '' ?>@pika_0203<span class="line-link-icon777"></span></a></li>
             </ul>
             <ul class="footer-link-inner">
-                <li><a class="unset" href="<?php echo url('policy') ?>"><?php echo t('オプチャグラフとは？') ?></a></li>
+                <li><a class="unset" href="<?php echo url('policy/privacy') ?>"><?php echo t('プライバシーポリシー') ?></a></li>
                 <?php if (\Shared\MimimalCmsConfig::$urlRoot === ''): ?>
-                    <li><a class="unset" href="<?php echo url('labs') ?>">分析Labs</a></li>
-                    <li><a class="unset" href="<?php echo url('mcp') ?>">AI連携・データAPI (MCP)</a></li>
+                    <li><a class="unset" href="<?php echo url('policy/term') ?>">利用規約</a></li>
+                    <li><a class="unset" href="<?php echo url('mcp') ?>">AI連携・データAPI</a></li>
                 <?php endif ?>
             </ul>
         </section>

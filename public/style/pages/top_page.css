@@ -210,6 +210,86 @@
   display: none;
 }
 
+/* ---------- 検索下の控えめな補助ツール導線（分析Labs・AI連携MCP） ---------- */
+.oc-hero-tools {
+  all: unset;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+@media screen and (max-width: 349px) {
+  .oc-hero-tools {
+    grid-template-columns: 1fr;
+  }
+}
+
+.oc-hero-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--c-border-2);
+  border-radius: 9px;
+  background: var(--c-bg-sub);
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.oc-hero-tool:hover,
+.oc-hero-tool:focus-visible {
+  border-color: var(--c-brand);
+  background: var(--c-surface);
+}
+
+.oc-hero-tool__icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: var(--c-text-3);
+  transition: fill 0.15s ease;
+}
+
+.oc-hero-tool:hover .oc-hero-tool__icon,
+.oc-hero-tool:focus-visible .oc-hero-tool__icon {
+  fill: var(--c-brand);
+}
+
+.oc-hero-tool__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.oc-hero-tool__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-hero-tool__sub {
+  font-size: 10.5px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-hero-tool__arrow {
+  flex: none;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--c-text-4);
+}
+
 /* ---------- セクションの縦リズム（罫線レス・値は tokens.css の --sp-* で管理） ---------- */
 .top-page .top-ranking,
 .top-page .recent-comment-list {

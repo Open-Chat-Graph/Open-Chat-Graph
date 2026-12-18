@@ -224,6 +224,35 @@ html.is-ios .site_header_outer.header-hidden {
   margin: auto 42px auto auto;
 }
 
+/* 幅に余裕がある画面のみ表示する控えめな補助リンク（分析Labs / AI連携） */
+.header-sublink {
+  display: none;
+}
+
+@media screen and (min-width: 480px) {
+  .header-sublink {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--c-text-3);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    font-family: var(--font-family);
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .header-sublink:hover,
+  .header-sublink:focus-visible {
+    color: var(--c-text-1);
+    background: var(--c-surface);
+  }
+}
+
 /* カテゴリーボタン（文字小さめ・左右パディング詰め・幅縮小） */
 .category-button {
   height: 36px;
