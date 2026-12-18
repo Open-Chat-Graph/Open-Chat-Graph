@@ -51,6 +51,17 @@
                         </div>
                     </a>
                 </div>
+
+                <a class="labs-mcp-card" href="<?php echo url('mcp') ?>" aria-label="AI連携（MCPサーバー）の使い方を開く">
+                    <div class="labs-mcp-card__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2zm7 11l1 3.2 3.2 1-3.2 1-1 3.2-1-3.2-3.2-1 3.2-1 1-3.2z"/></svg>
+                    </div>
+                    <div class="labs-card-body">
+                        <h2>AI連携（MCPサーバー）</h2>
+                        <p>Claude（無料プラン・スマホ対応）やChatGPTにURLを1行貼るだけで、オプチャグラフの統計データをAIに直接検索・分析させられます。</p>
+                        <span class="labs-card-open">使い方を見る</span>
+                    </div>
+                </a>
             </article>
         </main>
 

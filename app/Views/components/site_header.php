@@ -14,6 +14,10 @@
         </a>
         <?php // 右側アクション群（カテゴリ）。検索ボタン(右端absolute)の50px分を確保、トップでは詰める ?>
         <div class="header-actions"<?php if ($hideSearchButton ?? false) echo ' style="margin-right: 0;"' ?>>
+            <?php if (\Shared\MimimalCmsConfig::$urlRoot === ''): ?>
+                <a class="header-sublink unset" href="<?php echo url('labs') ?>">分析Labs</a>
+                <a class="header-sublink unset" href="<?php echo url('mcp') ?>">AI連携</a>
+            <?php endif ?>
             <a class="category-button" href="<?php echo url('ranking') ?>">
                 <span><?php echo t('カテゴリーから探す') ?></span>
             </a>

@@ -5,7 +5,7 @@
 - エンドポイント: `POST /database/{username}/query`
 - **Basic認証**（`{username}` / `{password}` をそのまま）を付け、POSTボディに `stmt`（SQL）と `password` を渡す。結果は JSON。
 - POSTボディの `password` は申請時に渡すパスワードの **SHA256（16進）**。`{username}` はパスに入れる（[認証情報の取得](#認証情報の取得)）。
-- **認証不要で使いたい場合は [MCP サーバー](#mcp-サーバー認証不要ai-アシスタント向け)** もある（AI アシスタント向け・レートリミットあり）。
+- **認証不要で使いたい場合は [MCP サーバー](#mcp-サーバー認証不要ai-アシスタント向け)** もある（AI アシスタント向け・回数制限なし）。
 
 ---
 
@@ -29,10 +29,17 @@ Claude・ChatGPT などの AI アシスタントやエージェントから、�
 - LINE公式ランキングの未掲載（掲載制限）記録 `ranking_ban`（[掲載分析ページ](https://openchat-review.me/labs/publication-analytics) と同じ内容）もSQLで分析できる
 - 出典表記のお願い: データを引用する際は「オプチャグラフ (openchat-review.me)」と部屋ページ URL（`https://openchat-review.me/oc/{id}`）を添えてほしい
 
-Claude Code / Claude Desktop での接続例:
+Claude Code / Codex / Antigravity / Claude Desktop 等での接続例:
 
 ```bash
+# Claude Code
 claude mcp add --transport http openchat-graph https://openchat-review.me/mcp
+
+# OpenAI Codex CLI
+codex mcp add openchat-graph --url https://openchat-review.me/mcp
+
+# Google Antigravity CLI
+agy mcp add openchat-graph https://openchat-review.me/mcp
 ```
 
 ```json
