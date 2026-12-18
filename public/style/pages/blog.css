@@ -121,6 +121,23 @@ main.blog-main {
 .blog-body ul, .blog-body ol { margin: 0 0 1.2rem; padding-left: 1.35em; }
 .blog-body li { margin: .35rem 0; }
 .blog-body li::marker { color: var(--g); }
+.blog-body pre {
+  margin: 0.8rem 0 1.2rem;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+.blog-body pre code {
+  display: block;
+  max-width: none;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+  border-radius: 10px;
+}
 
 /* ---- MCP URL ワンタップコピーバー ---- */
 .mcp-url-box {
@@ -135,17 +152,24 @@ main.blog-main {
   background: var(--c-surface);
 }
 .mcp-url-box code {
-  font-size: 14px;
+  min-width: 0;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink);
   background: transparent;
   padding: 0;
-  word-break: break-all;
+  white-space: nowrap;
+  overflow-x: auto;
 }
 .mcp-copy-btn {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
   height: 32px;
   padding: 0 12px;
+  line-height: 1;
   border-radius: 7px;
   border: 1px solid var(--c-border-strong);
   background: var(--c-bg);
