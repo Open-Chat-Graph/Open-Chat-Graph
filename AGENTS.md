@@ -42,10 +42,11 @@ LINE オープンチャットの統計を毎時クロールし、ランキング
 3. **MimimalCMS 同期境界**: `shadow/`・`shared/MimimalCMS_{Enums,ExceptionHandler,HelperFunctions}.php`・`shared/Exceptions/` は `pika-02-03/mimimalcms` パッケージの同期コピー（`composer mimimalcms-check` で検査）。横断機能は `shared/MimimalCmsConfig.php`・`app/` 側の拡張点で実装し、本体変更は `MimimalCMS` リポ更新 → `composer update pika-02-03/mimimalcms` で同期する。
 4. **DI と加算スキーマ同期**: 新規 Repository は必ず `XxxRepositoryInterface` と対で `shared/MimimalCmsConfig.php`（または `app/ServiceProvider/`）にバインドする。MySQL スキーマ追加は `setup/schema/mysql/*.sql` の編集のみでデプロイ時に自動加算反映される。
 5. **対になる成果物の同時更新**:
-   - 毎時/日次 cron へのキャッシュ追加時 → `batch/exec/admin/genetop_exec.php` の全室再生成にも対応させる
+   - 毎時/日次 cron へのキャッシュ追加時 → `batch/exec/admin/genetop_exec.php` の全ルーム再生成にも対応させる
    - ページ系キャッシュ（`oc_page_cache`・おすすめ `.dat`・cron フロー）変更時 → `README.md` の Mermaid 図と `app/Views/admin/log_index.php` を同一変更で更新する
    - コマンド・構成・ワークフロー変更時 → `AGENTS.md` と `.agents/skills/` を同一変更で更新する
-6. **環境署名と投稿設定**: 全コミット・全 GitHub 投稿末尾に実行エージェント名の署名を付ける（モデル ID・`Co-Authored-By` 無し、PR は X 投稿指示がない限り `skip-post`）:
+6. **用語・単位規約（「室」の使用禁止）**: オープンチャットの単位や呼称に「〜室」（`1,238室`・`約26万室`・`全室`・`一室` 等）をサイト全体（UI・`<title>`・meta・構造化データ・紹介文・記事・MCP/API・ドキュメント）で一切使わない。原則として**「ルーム」**（`1,238ルーム`・`約26万ルーム` 等）を使い、くだけた地の文で言い換えるときは**「部屋」**を使う（「入室」「美容室」「教室」等の一般語は除く）。
+7. **環境署名と投稿設定**: 全コミット・全 GitHub 投稿末尾に実行エージェント名の署名を付ける（モデル ID・`Co-Authored-By` 無し、PR は X 投稿指示がない限り `skip-post`）:
    ```text
    🤖 Generated with <Claude Code | Codex | Antigravity>
    Committed from: <hostname>:<作業ディレクトリ(~短縮)>

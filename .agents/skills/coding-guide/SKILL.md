@@ -60,11 +60,12 @@ description: >-
 
 ---
 
-## 6. フロントエンド・翻訳・広告オプトアウト・キャッシュ
+## 6. 文言規約・フロントエンド・翻訳・広告オプトアウト・キャッシュ
 
+- **用語・単位規約（「室」の使用禁止）**: オープンチャットの件数単位や呼称として「室」（`1,238室`・`約26万室`・`全室`・`一室` 等）はサイト全体（画面表示・`<title>`・meta description・構造化データ・タグ紹介文・MCP/API 案内・README）で使用禁止。基本表記・数値単位は**「ルーム」**（`1,238ルーム`・`約26万ルーム`）、平易な地の文での言い換えは**「部屋」**を使う（「入室」「美容室」「教室」等の一般語を除く）。
 - **React（`frontend/{ranking,oc-app,all-room-stats}`）**: `npm run dev` で `.env` の `HTTPS_PORT` へ API プロキシ付き HMR 開発可。本番バンドルは `deploy.yml` が自動ビルドし PHP の `getFilePath()` がハッシュ解決する。文言変更時はフロント側の `translation.ts` と PHP 側の `storage/translation.json` を**両方更新**する。
 - **広告出力とオプトアウト（`GoogleAdsense` / `AdOptOutService` / `AdOptOutGuard`）**:
   - 広告出力の制御は `GoogleAdsense` の 3 出口（`gTag()`, `loadAdsTag()`, `output()`）に一元化する。
   - Cloudflare `Cache Everything` 下で全訪問者に同一 HTML を返すため、オプトアウト判定はクライアント同期 JS で行う（`/admin/disable-ads` 合言葉クッキーで全広告停止、`/x` の 3時間クッキー［`noStore()` + CF `/x` バイパス、セッションクッキー不可、UA/Referer 不問、別クッキー名］でオファーウォールのみ停止）。
   - **フェイルオープン契約**: フラグは「広告オフ時に `true`」とし、昇格スクリプトはガード IIFE に依存しない自己完結型にする（エラー時に全訪問者の広告が消える事故を防ぐ）。枠畳み CSS の `:has()` は単独ルールで書く。
-- **ページ系キャッシュと genetop**: 毎時/日次 cron にキャッシュ生成を追加したら `batch/exec/admin/genetop_exec.php` の全室一括生成にも必ず組み込み、`oc_page_cache`・おすすめ `.dat`・cron フロー変更時は `README.md`（Mermaid 図）と `app/Views/admin/log_index.php` を同時更新する。
+- **ページ系キャッシュと genetop**: 毎時/日次 cron にキャッシュ生成を追加したら `batch/exec/admin/genetop_exec.php` の全ルーム一括生成にも必ず組み込み、`oc_page_cache`・おすすめ `.dat`・cron フロー変更時は `README.md`（Mermaid 図）と `app/Views/admin/log_index.php` を同時更新する。

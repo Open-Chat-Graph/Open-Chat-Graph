@@ -82,7 +82,7 @@ class OpenChatChartApiService
         }
 
         // ここから下は従来どおり（series 未指定）。
-        // meta=1 は埋め込み無し新規室のフォールバック用で範囲取得と同時には来ない想定のため、
+        // meta=1 は埋め込み無し新規ルームのフォールバック用で範囲取得と同時には来ない想定のため、
         // withMeta が要求されたら従来の全期間+メタ動作を優先し、範囲は無視する。
         $useRange = !$withMeta && $from !== null && $to !== null;
 

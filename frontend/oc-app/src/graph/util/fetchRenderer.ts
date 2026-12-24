@@ -48,7 +48,7 @@ function getCurrentSpan(): 'hour' | 'day' {
   return graphStore.get(chartModeAtom) === 'line' && chart.getIsHour() ? 'hour' : 'day'
 }
 
-/** 現在のビューの順位集計範囲（in: カテゴリ内 / all: すべて）。category=all 選択時とその他/未掲載室は all。 */
+/** 現在のビューの順位集計範囲（in: カテゴリ内 / all: すべて）。category=all 選択時とその他/未掲載ルームは all。 */
 function currentScope(): 'in' | 'all' {
   const sort = graphStore.get(rankingRisingAtom)
   return sort !== 'none' && graphStore.get(categoryAtom) !== 'all' ? 'in' : 'all'
@@ -446,7 +446,7 @@ function assembleResponse(limit: ChartLimit): ChartResponse {
  * 表示中の期間タブの窓を描画するためのデータを用意する。必要な層のうち足りない古い差分だけ取得する。
  *
  * - span=hour（最新24時間）: 範囲化・層キャッシュ対象外。従来どおり series 無しで全24hを取得する。
- * - 埋め込みメタ無し(withMeta=true)の新規室: 窓計算ができないため series 無しで全期間を取得し、
+ * - 埋め込みメタ無し(withMeta=true)の新規ルーム: 窓計算ができないため series 無しで全期間を取得し、
  *   取得後 chartMeta を埋めてから全層を byDate へ取り込む（以後は全期間が手元にあり追加取得不要）。
  * - それ以外(day, 埋め込みメタ有): 現在 limit の窓に必要な層の不足分だけ取得し、窓に揃えて組み立てる。
  *
@@ -463,7 +463,7 @@ export async function fetchChartData(withMeta = false): Promise<ChartResponse> {
     return data
   }
 
-  // 埋め込みメタが無い新規室: 窓を計算できないので全期間フォールバック（series/from/to 無し）。
+  // 埋め込みメタが無い新規ルーム: 窓を計算できないので全期間フォールバック（series/from/to 無し）。
   // 取得後 chartMeta が埋まる。全期間ぶんを各層へ取り込み、以後は層キャッシュ経路に合流できる。
   if (withMeta) {
     const data = await fetcher<ChartResponse>(
@@ -481,7 +481,7 @@ export async function fetchChartData(withMeta = false): Promise<ChartResponse> {
 
 /**
  * series 無し全期間レスポンス（hour 以外のフォールバック経路）を層キャッシュに取り込む。
- * これにより埋め込みメタ無し室でも、以降の view 切替で層キャッシュ経路に合流できる。
+ * これにより埋め込みメタ無しルームでも、以降の view 切替で層キャッシュ経路に合流できる。
  * （取り込む層は現在ビューが返した系列ぶん。order は date 昇順前提）
  */
 function importFullResponseToLayers(data: ChartResponse): void {

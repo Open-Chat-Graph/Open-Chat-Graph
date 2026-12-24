@@ -16,7 +16,7 @@ class TopPageRecommendList
     function getList(int $limit)
     {
         // 取得(SQL)はリポジトリに委譲し、本サービスはテーマ別の集計・並びに専念する。
-        // 旧実装は「伸びている部屋の件数」順だったが、小規模室を多数持つ大テーマが
+        // 旧実装は「伸びている部屋の件数」順だったが、小規模ルームを多数持つ大テーマが
         // 少数でも大きく伸びているテーマより上位になりがちだったため、増加量合計順に改善。
         $hour = $this->trendingThemeRepository->fetchRisingRoomsByHour();
         $hour2 = $this->trendingThemeRepository->fetchRisingRoomsByHourAnd24h();
@@ -24,7 +24,7 @@ class TopPageRecommendList
 
         $filter = RecommendTagFilters::getTopPageTagFilter();
 
-        // breadth(伸び室の件数)で足切りしつつ、intensity(増加量合計)で並べる。
+        // breadth(伸びている部屋の件数)で足切りしつつ、intensity(増加量合計)で並べる。
         $tags = $this->rankByMomentum($hour, 2, $filter);
         $tags1 = $this->rankByMomentum($hour2, 3, array_merge($filter, $tags));
         $hourTags = array_merge($tags, $tags1);
@@ -37,7 +37,7 @@ class TopPageRecommendList
     /**
      * 「いま伸びている部屋」をテーマ別に集計し、急上昇テーマを返す。
      *
-     * - breadth: 伸びている部屋が $minCount 室以上あるテーマだけを採用（単発室のノイズ除去）。
+     * - breadth: 伸びている部屋が $minCount ルーム以上あるテーマだけを採用（単発ルームのノイズ除去）。
      * - intensity: 増加量(diff_member)の合計が大きい順に並べる。同点は件数の多い順。
      *
      * @param array<int,array{tag?:?string,diff_member?:int|null}> $rows
