@@ -200,7 +200,7 @@ class OpenChatListRepository implements OpenChatListRepositoryInterface, OpenCha
     {
         // lastmod は専用テーブル oc_sitemap_lastmod (ページ内容が実際に変わった日) を優先し、
         // 未登録 room は従来どおり open_chat.updated_at にフォールバック。
-        // 作成者のみの1〜2人放置ルーム（全言語計 約8万室）はクロールバジェット希釈を防ぐためサイトマップから除外する。
+        // 作成者のみの1〜2人放置ルーム（全言語計 約8万ルーム）はクロールバジェット希釈を防ぐためサイトマップから除外する。
         return DB::fetchAll(
             "SELECT o.id, COALESCE(l.lastmod, o.updated_at) AS updated_at
                FROM open_chat o

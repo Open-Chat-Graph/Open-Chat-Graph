@@ -100,7 +100,7 @@ interface RankingPositionHourRepositoryInterface
      * - rising:  その部屋が rising に出現した category の配列（同上）
      *
      * カテゴリ内(in)判定は呼び出し側で in_array($category, ranking/rising, true) する
-     * （getHourPositionCounts の category=:in_category と等価。未掲載室の in は常に false）。
+     * （getHourPositionCounts の category=:in_category と等価。未掲載ルームの in は常に false）。
      *
      * @param \DateTime $endTime ウィンドウの終端（最新クロール時刻）
      * @return array<int, array{member: bool, ranking: int[], rising: int[]}>

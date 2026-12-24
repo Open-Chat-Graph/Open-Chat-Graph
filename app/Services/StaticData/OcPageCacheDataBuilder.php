@@ -17,7 +17,7 @@ use App\Services\Storage\FileStorageInterface;
  * 可用性メタの計算経路はこの1本に集約されている:
  *  - ページ埋め込み(cron): OcPageCacheGenerator が呼び、結果を MySQL の oc_page_cache.chart_meta
  *    に JSON で置く。/oc 表示時はそれを HTML に埋め込み、フロントは初回 XHR(meta=1) を撃たずに済む。
- *  - meta=1 のライブ計算: OpenChatChartApiService が呼ぶ（埋め込み未生成の新規室フォールバック）。
+ *  - meta=1 のライブ計算: OpenChatChartApiService が呼ぶ（埋め込み未生成の新規ルームフォールバック）。
  * どちらも同じ build() を通るのでしきい値・判定が乖離しない（判定は ChartAvailabilityCalculator）。
  *
  * 最新24時間タブの集計だけは取得経路が2通りある:

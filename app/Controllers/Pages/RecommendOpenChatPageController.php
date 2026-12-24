@@ -48,7 +48,7 @@ class RecommendOpenChatPageController
             return "LINE OpenChat \"{$tag}\" อันดับห้องยอดนิยม{$badge}";
         }
 
-        $badge = $totalRooms > 0 ? ('（' . number_format($totalRooms) . '室）') : '';
+        $badge = $totalRooms > 0 ? ('（' . number_format($totalRooms) . 'ルーム）') : '';
         if (mb_strlen($tag) >= 12) {
             return "{$tag}のLINEオプチャ人気ランキング{$badge}";
         }

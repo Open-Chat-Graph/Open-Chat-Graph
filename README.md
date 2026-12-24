@@ -8,7 +8,7 @@ LINE オープンチャットのメンバー数を毎時記録し、ランキン
 
 ## データを使う
 
-約24万室のメンバー数推移・成長ランキング・LINE 公式ランキング順位履歴を外部から使えます。
+約26万ルームのメンバー数推移・成長ランキング・LINE 公式ランキング順位履歴を外部から使えます。
 
 - **MCP サーバー（認証不要）**: ChatGPT・Claude などに `https://openchat-review.me/mcp` を設定するだけ（[使い方](https://openchat-review.me/mcp)）
 - **技術仕様・SQL 例**: [API_README.md](API_README.md)
@@ -111,7 +111,7 @@ storage/      SQLite・ログ・キャッシュ・翻訳データ
 
 ```mermaid
 flowchart TD
-  trig["cron 起動<br/>毎時:30（変動・新規 約4,320室）/ 日次（ランキング外クロール完走後・約108,274室）/ genetop（全室 約242,386）"]
+  trig["cron 起動<br/>毎時:30（変動・新規 約4,320ルーム）/ 日次（ランキング外クロール完走後・約108,274ルーム）/ genetop（全ルーム 約242,386）"]
   trig --> ucps["UpdateOcPageCacheService::handle<br/>毎時順位は getHourPositionCountsAll を実行1回だけ（gone away 回避）"]
   ucps --> ocg["OcPageCacheGenerator::generateForIds（per-room）"]
   ocg --> cmb["ChartMetaBuilder::build（メタ計算は1箇所）"]
@@ -122,13 +122,13 @@ flowchart TD
   opr --> emb["HTML に #chart-meta を埋め込み"]
   emb --> fr["フロント fetchRenderer.ts"]
   fr -->|"埋め込み有り = primary"| noxhr["初回 meta=1 を撃たない"]
-  fr -->|"埋め込み無し（新規室）= fallback"| live["meta=1 → OpenChatChartApiService<br/>→ ChartMetaBuilder::build（ライブ・同一コード）"]
+  fr -->|"埋め込み無し（新規ルーム）= fallback"| live["meta=1 → OpenChatChartApiService<br/>→ ChartMetaBuilder::build（ライブ・同一コード）"]
   fr --> series["系列取得: GET /oc/{id}/chart に series（層）と from・to（範囲）を付与<br/>層別に不足範囲だけ（人数を持っていれば順位ONで再取得しない）"]
   series --> capi["OpenChatChartApiService::buildChartResponse"]
 ```
 
-- 生成タイミング: 毎時（直近1時間で変動した室＋新規ランク入り）／日次（`getForDaily`＝変動8日＋新規＋週次更新。ランキング外クロール完走後に走る）／genetop（全室）。最長でも約1週間で全室が一巡する。
-- フォールバック: 未生成室（新規室・初回バックフィル前）は埋め込みが無いので `meta=1` で同じ `ChartMetaBuilder` をライブ実行。primary（cron）と同一コードなので結果は一致する。
+- 生成タイミング: 毎時（直近1時間で変動したルーム＋新規ランク入り）／日次（`getForDaily`＝変動8日＋新規＋週次更新。ランキング外クロール完走後に走る）／genetop（全ルーム）。最長でも約1週間で全ルームが一巡する。
+- フォールバック: 未生成ルーム（新規ルーム・初回バックフィル前）は埋め込みが無いので `meta=1` で同じ `ChartMetaBuilder` をライブ実行。primary（cron）と同一コードなので結果は一致する。
 
 ### おすすめ・ランキング（`.dat` ファイル）
 
