@@ -43,7 +43,7 @@ viewComponent('head', compact('_css', '_schema', 'canonical') + ['_meta' => $_me
         </h1>
       </div>
 
-      <?php // 上位5室のサムネイルをタイル状に並べる（1枚目を大きく＋4枚）。装飾なので aria-hidden。
+      <?php // 上位5ルームのサムネイルをタイル状に並べる（1枚目を大きく＋4枚）。装飾なので aria-hidden。
             // 2026-05 に「テーマの勢い」グラフへ置き換えていたが、グラフ撤去にあわせて元に戻した ?>
       <?php if (isset($recommend) && $count >= 5) : ?>
         <figure class="talkroom_banner_img_figure">

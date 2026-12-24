@@ -41,7 +41,7 @@ make sync-setup / sync-update   # 本番データの初回フル同期 / rsync �
 
 ## 3. 環境モード別の特性
 
-- **Mock 環境（`docker-compose.mock.yml`）**: コンテナ間は `http://line-mock-api`、ホストからは `http://localhost:${LINE_MOCK_PORT}`。件数・遅延・時間進行は `.env`（`MOCK_*`）と `docker/line-mock-api/.env.mock` で制御。10万室規模の連続クロール検証は `./test-cron.sh`。
+- **Mock 環境（`docker-compose.mock.yml`）**: コンテナ間は `http://line-mock-api`、ホストからは `http://localhost:${LINE_MOCK_PORT}`。件数・遅延・時間進行は `.env`（`MOCK_*`）と `docker/line-mock-api/.env.mock` で制御。10万ルーム規模の連続クロール検証は `./test-cron.sh`。
 - **Shared mode（`docker-compose.shared.yml` / `README.shared.md`）**: 別ディレクトリの本番ミラー済みリポの DB・`storage/`・`public/comment-img` を共有マウントし、`storage/translation.json` とコードだけを自ツリーで動かす並列検証モード（`.shared.local.mk` に参照先を保持、`DATA_PROTECTION=true`）。
 - **Codespaces（`.devcontainer/`）**: Ubuntu + Docker-in-Docker + `mkcert`。初回 `make init-y && make up-mock` で起動。
 

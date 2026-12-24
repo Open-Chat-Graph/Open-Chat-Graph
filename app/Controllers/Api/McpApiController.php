@@ -88,7 +88,7 @@ class McpApiController
         $_css = ['components/site_header', 'components/site_footer', 'pages/blog'];
 
         $_meta = meta()->setTitle('AIにオプチャグラフを接続する（MCP）｜Claude・ChatGPT対応');
-        $desc = 'Claude（無料プラン・スマホ対応）やChatGPT、各種コーディングAIから、オープンチャット26万室の統計データを直接調べられるMCPサーバーの使い方。URLを1行貼るだけで登録・申請・料金は不要です。';
+        $desc = 'Claude（無料プラン・スマホ対応）やChatGPT、各種コーディングAIから、オープンチャット26万ルームの統計データを直接調べられるMCPサーバーの使い方。URLを1行貼るだけで登録・申請・料金は不要です。';
         $_meta->setDescription($desc)->setOgpDescription($desc);
 
         $_breadcrumbsShema = $breadcrumbsShema->generateSchema('AI連携（MCP）の使い方');

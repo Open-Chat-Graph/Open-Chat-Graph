@@ -34,7 +34,7 @@ set_time_limit(3600);
 
     // ルーム個別ページの事前計算キャッシュ（分析文 narrative ＋ グラフ可用性メタ chart_meta）を
     // 全ルーム再生成する。mode='' = 全ルーム(getOpenChatIdAll)。毎時順位は一括集計なので
-    // 全件でも MySQL gone away は起きない。これで genetop 実行＝全室の chart_meta が揃い、
+    // 全件でも MySQL gone away は起きない。これで genetop 実行＝全ルームの chart_meta が揃い、
     // グラフ初回表示が窓・差分取得の最適化経路に乗る（フォールバックの全件取得を避けられる）。
     CronUtility::addCronLog('genetop: ocPageCache (全件) start');
     $updateOcPageCacheService->handle('');
